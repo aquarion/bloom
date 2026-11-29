@@ -9,8 +9,11 @@ use App\Models\User;
 use App\Services\Dns\DnsHostResolver;
 use App\Services\Feed\FeedDemoFixtures;
 use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Events\DiagnosingHealth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
@@ -66,6 +69,18 @@ class AppServiceProvider extends ServiceProvider
 
         $this->configureDefaults();
         $this->configureGates();
+        $this->configureHealthChecks();
+    }
+
+    /**
+     * Make /health fail when a required service is unreachable.
+     */
+    protected function configureHealthChecks(): void
+    {
+        Event::listen(DiagnosingHealth::class, function (): void {
+            DB::select('select 1');
+            Cache::put('health-check', true, 10);
+        });
     }
 
     /**

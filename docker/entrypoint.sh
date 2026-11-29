@@ -31,5 +31,11 @@ if [ "${RUN_MIGRATIONS:-true}" = "true" ]; then
     }
 fi
 
+# A container command (e.g. `php artisan schedule:work`) replaces Octane.
+if [ "$#" -gt 0 ]; then
+    echo "[entrypoint] Running: $*"
+    exec "$@"
+fi
+
 echo "[entrypoint] Starting Octane..."
 exec php artisan octane:start --server="${OCTANE_SERVER:-frankenphp}" --host=0.0.0.0 --port="${OCTANE_PORT:-8000}"

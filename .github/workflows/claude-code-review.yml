@@ -9,10 +9,11 @@ permissions:
 
 jobs:
   review:
-    # Testing the unmerged branch; switch to @main once it lands.
-    uses: istic/shared-workflows/.github/workflows/claude-code-review.yml@🎇-claude-code-review
+    uses: istic/shared-workflows/.github/workflows/claude-code-review.yml@main
     permissions:
       contents: read
       pull-requests: write
       issues: read
       id-token: write
+    with:
+      use_claude_app: true

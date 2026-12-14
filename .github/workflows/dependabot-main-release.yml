@@ -2,7 +2,7 @@ name: "[Dependabot] Release on main merge"
 
 # Dependabot security updates target main directly (target-branch in
 # dependabot.yml only applies to version updates), so they merge via
-# dependabot-auto-merge.yml instead of the dependabot-updates -> weekly
+# auto-merge-dependabot.yml instead of the dependabot-updates -> weekly
 # release flow. ci.yml's push trigger only covers dependabot-updates, so
 # the merge commit landing on main never gets check-runs of its own (the
 # only check-run on it would be this workflow's own job) - so instead of

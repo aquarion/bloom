@@ -35,10 +35,27 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      # The FrankenPHP image is pinned by digest, so its tag can't come from
+      # a build arg (a new tag with the old digest would still pull the old
+      # image). Instead, fail if the Dockerfile and .php-version disagree.
+      - name: Check Dockerfile PHP matches .php-version
+        run: |
+          set -euo pipefail
+          WANT=$(tr -d '[:space:]' < .php-version)
+          HAVE=$(sed -nE 's/^FROM dunglas\/frankenphp:[0-9]+-php([0-9]+\.[0-9]+)-.*/\1/p' Dockerfile | head -n1)
+          if [ -z "$HAVE" ]; then
+            echo "::error file=Dockerfile::Could not find the dunglas/frankenphp PHP version"
+            exit 1
+          fi
+          if [ "$WANT" != "$HAVE" ]; then
+            echo "::error file=Dockerfile::Dockerfile uses PHP ${HAVE} but .php-version says ${WANT}; update both together"
+            exit 1
+          fi
+
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: "8.4"
+          php-version-file: .php-version
           tools: composer:v2
           extensions: redis,opentelemetry
 
@@ -97,7 +114,7 @@ jobs:
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: "8.4"
+          php-version-file: .php-version
           tools: composer:v2
           extensions: redis,opentelemetry,sockets
 

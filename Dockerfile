@@ -8,6 +8,7 @@ RUN npm ci
 # invalidating the Docker layer cache for every layer below on every
 # build, even when nothing in this repo changed. Dependabot's docker
 # ecosystem bumps this digest deliberately.
+# The PHP version in the tag must match .php-version; CI checks this.
 FROM dunglas/frankenphp:1-php8.4-alpine@sha256:71c41d9427ecdd19efb3f427f03afebdef96e37374bb22ad9676916db222b379 AS build
 WORKDIR /var/www/html
 

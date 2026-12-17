@@ -35,16 +35,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      # The FrankenPHP image is pinned by digest, so its tag can't come from
-      # a build arg (a new tag with the old digest would still pull the old
-      # image). Instead, fail if the Dockerfile and .php-version disagree.
-      - name: Check Dockerfile PHP matches .php-version
+      # CI builds pass .php-version as a build arg, but docker-compose and
+      # local builds use the Dockerfile's default, so fail if they disagree.
+      - name: Check Dockerfile PHP default matches .php-version
         run: |
           set -euo pipefail
           WANT=$(tr -d '[:space:]' < .php-version)
-          HAVE=$(sed -nE 's/^FROM dunglas\/frankenphp:[0-9]+-php([0-9]+\.[0-9]+)-.*/\1/p' Dockerfile | head -n1)
+          HAVE=$(sed -nE 's/^ARG PHP_VERSION=([0-9]+\.[0-9]+)$/\1/p' Dockerfile | head -n1)
           if [ -z "$HAVE" ]; then
-            echo "::error file=Dockerfile::Could not find the dunglas/frankenphp PHP version"
+            echo "::error file=Dockerfile::Could not find the ARG PHP_VERSION default"
             exit 1
           fi
           if [ "$WANT" != "$HAVE" ]; then
@@ -197,6 +196,17 @@ jobs:
           labels: |
             org.opencontainers.image.description=${{ github.event_name == 'pull_request' && format('Staging build for PR #{0}: {1}', github.event.pull_request.number, github.event.pull_request.html_url) || format('Production build {0}', inputs.tag || github.ref_name) }}
 
+      - name: Resolve PHP version
+        id: php
+        run: |
+          set -euo pipefail
+          PHP_VERSION=$(tr -d '[:space:]' < .php-version)
+          if [ -z "$PHP_VERSION" ]; then
+            echo "::error::Could not determine the PHP version from .php-version"
+            exit 1
+          fi
+          echo "version=${PHP_VERSION}" >> "$GITHUB_OUTPUT"
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
@@ -210,6 +220,7 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
           build-args: |
+            PHP_VERSION=${{ steps.php.outputs.version }}
             APP_VERSION=${{ inputs.tag || github.ref_name }}
             APP_PR_NUMBER=${{ github.event.pull_request.number }}
             APP_BRANCH=${{ github.head_ref }}

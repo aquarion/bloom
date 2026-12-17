@@ -3,13 +3,13 @@ WORKDIR /var/www/html
 COPY package.json package-lock.json ./
 RUN npm ci
 
-# Pinned by digest (not just the floating "1-php8.4-alpine" tag):
-# dunglas/frankenphp republishes this tag frequently, which was silently
-# invalidating the Docker layer cache for every layer below on every
-# build, even when nothing in this repo changed. Dependabot's docker
-# ecosystem bumps this digest deliberately.
+# Deliberately NOT pinned by digest: dunglas/frankenphp republishes this tag
+# roughly weekly with PHP patch and Alpine security fixes, and we want every
+# build to pick those up. The cost is that a republish invalidates the layer
+# cache below. A digest pin was tried (#259) but Dependabot stopped bumping it
+# and the image went three months stale.
 # The PHP version in the tag must match .php-version; CI checks this.
-FROM dunglas/frankenphp:1-php8.4-alpine@sha256:71c41d9427ecdd19efb3f427f03afebdef96e37374bb22ad9676916db222b379 AS build
+FROM dunglas/frankenphp:1-php8.4-alpine AS build
 WORKDIR /var/www/html
 
 ARG APP_ENV=production

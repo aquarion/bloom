@@ -1,3 +1,5 @@
+ARG PHP_VERSION=8.4
+
 FROM node:26-alpine@sha256:2d984a15c9b54fd0aeb608b8e0d0d83529eb34d2966db27a1fb4f1edc3d298a3 AS node-deps
 WORKDIR /var/www/html
 COPY package.json package-lock.json ./
@@ -8,8 +10,12 @@ RUN npm ci
 # build to pick those up. The cost is that a republish invalidates the layer
 # cache below. A digest pin was tried (#259) but Dependabot stopped bumping it
 # and the image went three months stale.
-# The PHP version in the tag must match .php-version; CI checks this.
-FROM dunglas/frankenphp:1-php8.4-alpine AS build
+# .php-version is the source of truth: CI passes it as --build-arg
+# PHP_VERSION. The default below only serves docker-compose and local builds,
+# which can't read that file, so CI fails if the two disagree. Because the tag
+# is built from an ARG, Dependabot won't bump it; PHP upgrades are a
+# .php-version change.
+FROM dunglas/frankenphp:1-php${PHP_VERSION}-alpine AS build
 WORKDIR /var/www/html
 
 ARG APP_ENV=production

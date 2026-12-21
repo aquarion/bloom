@@ -13,6 +13,11 @@ on:
           - major
   workflow_call:
     inputs:
+      called:
+        type: boolean
+        description: 'Set automatically for every workflow_call; leave as is. Tells the tag job not to take the release-tag lock.'
+        required: false
+        default: true
       version_bump:
         type: string
         description: 'Version bump type'
@@ -20,6 +25,15 @@ on:
 
 jobs:
   tag:
+    # Shares the release-tag lock with dependabot-main-release.yml, so two
+    # releases never compute the same next tag. A caller (via workflow_call)
+    # takes that lock itself, so taking it again here would deadlock; called
+    # runs get a per-run group instead. This keys off the `called` input, which
+    # only workflow_call sets, not github.event_name, which in a called
+    # workflow is the caller's event.
+    concurrency:
+      group: ${{ inputs.called && format('release-called-{0}', github.run_id) || 'release-tag' }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
       contents: write

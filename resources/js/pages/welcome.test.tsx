@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import { gsap } from 'gsap';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { trackEvent } from '@/lib/matomo';
@@ -40,7 +41,19 @@ vi.mock('@/lib/matomo', () => ({
 vi.mock('@/components/feed/PostBackground', () => ({
     PostBackground: () => null,
 }));
-vi.mock('@/components/feed/PostContent', () => ({ PostContent: () => null }));
+vi.mock('@/components/feed/PostContent', () => ({
+    PostContent: ({
+        post,
+        onAdvance,
+    }: {
+        post: Post;
+        onAdvance?: () => void;
+    }) => (
+        <button type="button" onClick={onAdvance}>
+            finish {post.id}
+        </button>
+    ),
+}));
 vi.mock('@/components/feed/Attribution', () => ({ Attribution: () => null }));
 vi.mock('@/components/feed/SourceBadge', () => ({ SourceBadge: () => null }));
 vi.mock('@/components/feed/ProgressBar', () => ({ ProgressBar: () => null }));
@@ -97,5 +110,37 @@ describe('Welcome', () => {
         render(<Welcome initialPosts={[makePost('1')]} canRegister={false} />);
 
         expect(screen.queryByText('Sign up')).not.toBeInTheDocument();
+    });
+
+    it('moves on as soon as an image post reports its images are done', () => {
+        const imagePost: Post = {
+            ...makePost('photo'),
+            media: [
+                {
+                    type: 'image',
+                    url: 'https://example.com/1.jpg',
+                    preview_url: null,
+                    alt_text: null,
+                },
+            ],
+        };
+        // Run the transition's callback straight away in place of a real timeline.
+        const timeline = {
+            to: vi.fn().mockReturnThis(),
+            fromTo: vi.fn().mockReturnThis(),
+            call: vi.fn((callback: () => void) => {
+                callback();
+
+                return timeline;
+            }),
+        };
+        vi.mocked(gsap.timeline).mockReturnValueOnce(
+            timeline as unknown as gsap.core.Timeline,
+        );
+
+        render(<Welcome initialPosts={[imagePost, makePost('next')]} />);
+        fireEvent.click(screen.getByText('finish photo'));
+
+        expect(screen.getByText('finish next')).toBeInTheDocument();
     });
 });

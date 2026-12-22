@@ -3716,3 +3716,40 @@ it('falls back to the first non-mention html link for a nested post without a ca
         ->and($post['reply_to']['link_title'])->toBeNull()
         ->and($post['reply_to']['link_image'])->toBeNull();
 });
+
+it('cleans up html that was escaped into a mastodon post as text', function (string $content, string $expected) {
+    $status = [
+        'id' => '1',
+        'content' => $content,
+        'created_at' => '2024-01-15T10:00:00.000Z',
+        'url' => 'https://mastodon.example/@user/1',
+        'account' => ['display_name' => 'User', 'acct' => 'user', 'avatar' => ''],
+        'media_attachments' => [],
+    ];
+
+    expect((new PostNormalizer)->fromMastodon($status, 'mastodon.example')['body'])->toBe($expected);
+})->with([
+    'escaped paragraph with double-escaped entities' => [
+        '<p>Headlines &lt;p&gt;The t&amp;auml;gliche &amp;bdquo;News&amp;ldquo;&lt;/p&gt;</p>',
+        'Headlines The tägliche „News“',
+    ],
+    'escaped formatting inside a paragraph' => [
+        '<p>&lt;p class="x"&gt;One &lt;strong&gt;two&lt;/strong&gt;&lt;br /&gt;three&lt;/p&gt;</p>',
+        "One two\nthree",
+    ],
+    'someone writing about a tag' => ['<p>Never use &lt;br&gt; inside a &lt;div&gt;</p>', 'Never use <br> inside a <div>'],
+    'a heart' => ['<p>I &lt;3 this</p>', 'I <3 this'],
+]);
+
+it('keeps line breaks written as self-closing br tags', function () {
+    $status = [
+        'id' => '1',
+        'content' => '<p>Calvi, Corsica<br />More here</p>',
+        'created_at' => '2024-01-15T10:00:00.000Z',
+        'url' => 'https://mastodon.example/@user/1',
+        'account' => ['display_name' => 'User', 'acct' => 'user', 'avatar' => ''],
+        'media_attachments' => [],
+    ];
+
+    expect((new PostNormalizer)->fromMastodon($status, 'mastodon.example')['body'])->toBe("Calvi, Corsica\nMore here");
+});

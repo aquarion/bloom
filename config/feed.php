@@ -28,8 +28,10 @@ return [
     // Set to null to disable. Overrideable per-user via feed_preferences.
     'max_age_days' => env('FEED_MAX_AGE_DAYS', 7),
 
-    // Mastodon instance used to fetch posts for the public welcome page
-    'welcome_instance' => env('FEED_WELCOME_INSTANCE', 'fosstodon.org'),
+    // Mastodon instance whose local timeline plays on the public welcome page. Only posts
+    // written on this instance are shown, so its moderators set the tone of the front page —
+    // pick a small, well-moderated one that allows signed-out timeline access.
+    'welcome_instance' => env('FEED_WELCOME_INSTANCE', 'photog.social'),
 
     // When enabled, intercepts Mastodon/Bluesky API calls with fixture data (see
     // App\Services\Feed\FeedDemoFixtures) so the feed can be previewed locally without a

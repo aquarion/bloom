@@ -37,6 +37,10 @@ function WelcomeView({
     const { current, advance, queue } = useWelcomeQueue(initialPosts);
     const [readyForPostId, setReadyForPostId] = useState<string | null>(null);
     const animationReady = readyForPostId === current?.id;
+    const [carouselProgress, setCarouselProgress] = useState({
+        activeIndex: 0,
+        elapsed: 0,
+    });
     const bgRef = useRef<HTMLDivElement>(null);
     const contentRef = useRef<HTMLDivElement>(null);
     const transitionEndRef = useRef(0);
@@ -88,7 +92,10 @@ function WelcomeView({
             )
             .call(
                 () => {
-                    flushSync(() => advance());
+                    flushSync(() => {
+                        advance();
+                        setCarouselProgress({ activeIndex: 0, elapsed: 0 });
+                    });
                     advanceSucceeded = true;
                     gsap.set(bg, { opacity: 1 });
                 },
@@ -135,11 +142,22 @@ function WelcomeView({
                     </div>
                 </div>
 
-                {/* Content layer */}
-                <div ref={contentRef} className="absolute inset-0 z-10">
+                {/* Content layer: kept clear of the CTA above and attribution below, with images
+                    capped so a photo, its caption and a link card fit in what's left. */}
+                <div
+                    ref={contentRef}
+                    className="absolute inset-x-0 top-52 bottom-24 z-10 [--post-image-max-height:max(10rem,calc(100vh-32rem))]"
+                >
+                    {/* Keyed so an image post doesn't inherit the previous one's carousel position.
+                        Image posts time themselves (one turn per image) and advance directly. */}
                     <PostContent
+                        key={current.id}
                         post={current}
                         onReady={() => setReadyForPostId(current.id)}
+                        onAdvance={handleAdvance}
+                        onProgress={(activeIndex, elapsed) =>
+                            setCarouselProgress({ activeIndex, elapsed })
+                        }
                     />
                 </div>
 
@@ -215,7 +233,16 @@ function WelcomeView({
                             Cookie Policy
                         </Link>
                     </div>
-                    <ProgressBar progress={progress} />
+                    {current.media.length > 0 ? (
+                        <ProgressBar
+                            segments={{
+                                count: current.media.length,
+                                ...carouselProgress,
+                            }}
+                        />
+                    ) : (
+                        <ProgressBar progress={progress} />
+                    )}
                 </div>
             </div>
         </>

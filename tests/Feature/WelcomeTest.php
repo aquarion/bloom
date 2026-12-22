@@ -19,6 +19,8 @@ function mastodonStatus(string $id, string $body): array
             'acct' => 'user',
             'avatar' => '',
             'emojis' => [],
+            'discoverable' => true,
+            'bot' => false,
         ],
         'media_attachments' => [],
         'emojis' => [],
@@ -99,8 +101,8 @@ it('caches successfully fetched posts', function () {
 
     $this->withoutVite()->get('/');
 
-    expect(Cache::get('welcome.posts.data'))->not->toBeNull();
-    expect(Cache::has('welcome.posts.fresh'))->toBeTrue();
+    expect(Cache::get('welcome.posts.data:'.config('feed.welcome_instance')))->not->toBeNull();
+    expect(Cache::has('welcome.posts.fresh:'.config('feed.welcome_instance')))->toBeTrue();
 });
 
 it('serves a cached response on the second request without fetching again', function () {
@@ -142,7 +144,7 @@ it('serves stale cache when the public timeline fetch fails', function () {
         'hashtags' => [],
     ]];
 
-    Cache::put('welcome.posts.data', $stale, now()->addDays(7));
+    Cache::put('welcome.posts.data:'.config('feed.welcome_instance'), $stale, now()->addDays(7));
     // Omit 'welcome.posts.fresh' so freshness is expired
 
     Http::fake([
@@ -163,7 +165,7 @@ it('falls back to hardcoded posts when cache is empty and fetch fails', function
         fn ($page) => $page->component('welcome', false)->has('initialPosts')
     );
 
-    expect(Cache::get('welcome.posts.data'))->toBeNull();
+    expect(Cache::get('welcome.posts.data:'.config('feed.welcome_instance')))->toBeNull();
 });
 
 it('never applies mention classification for anonymous welcome page visitors', function () {
@@ -222,8 +224,8 @@ it('falls back to hardcoded posts when all fetched posts are filtered out and ca
         fn ($page) => $page->component('welcome', false)->has('initialPosts')
     );
 
-    expect(Cache::get('welcome.posts.data'))->toBeNull();
-    expect(Cache::has('welcome.posts.fresh'))->toBeFalse();
+    expect(Cache::get('welcome.posts.data:'.config('feed.welcome_instance')))->toBeNull();
+    expect(Cache::has('welcome.posts.fresh:'.config('feed.welcome_instance')))->toBeFalse();
 });
 
 it('serves stale cache when all fetched posts are filtered out', function () {
@@ -252,7 +254,7 @@ it('serves stale cache when all fetched posts are filtered out', function () {
         'hashtags' => [],
     ]];
 
-    Cache::put('welcome.posts.data', $stale, now()->addDays(7));
+    Cache::put('welcome.posts.data:'.config('feed.welcome_instance'), $stale, now()->addDays(7));
     // Omit 'welcome.posts.fresh' so freshness is expired
 
     Http::fake([
@@ -264,4 +266,66 @@ it('serves stale cache when all fetched posts are filtered out', function () {
     $this->withoutVite()->get('/')->assertInertia(
         fn ($page) => $page->where('initialPosts.0.id', 'mastodon_cached_1')
     );
+});
+
+it('asks only for posts written on the configured instance', function () {
+    Http::fake([
+        config('feed.welcome_instance').'/api/v1/timelines/public*' => Http::response([
+            mastodonStatus('1', 'Local post'),
+        ]),
+    ]);
+
+    $this->withoutVite()->get('/');
+
+    Http::assertSent(fn ($request) => $request->data()['local'] === 'true');
+});
+
+it('only features authors who opted in to discovery, and no bots', function () {
+    $withAuthor = function (string $id, string $body, array $author): array {
+        $status = mastodonStatus($id, $body);
+        $status['account'] = array_merge($status['account'], $author);
+
+        return $status;
+    };
+
+    Http::fake([
+        config('feed.welcome_instance').'/api/v1/timelines/public*' => Http::response([
+            $withAuthor('1', 'Not discoverable', ['discoverable' => false]),
+            $withAuthor('2', 'Never answered', ['discoverable' => null]),
+            $withAuthor('3', 'Automated', ['bot' => true]),
+            mastodonStatus('4', 'Happy to be featured'),
+        ]),
+    ]);
+
+    $this->withoutVite()->get('/')->assertInertia(
+        fn ($page) => $page->has('initialPosts', 1)
+            ->where('initialPosts.0.body', 'Happy to be featured')
+    );
+});
+
+it('does not serve posts cached from a previously configured instance', function () {
+    config(['feed.welcome_instance' => 'old.example']);
+    Http::fake([
+        'old.example/*' => Http::response([mastodonStatus('1', 'Old instance')]),
+        'new.example/*' => Http::response([mastodonStatus('2', 'New instance')]),
+    ]);
+    $this->withoutVite()->get('/');
+
+    config(['feed.welcome_instance' => 'new.example']);
+
+    $this->withoutVite()->get('/')->assertInertia(
+        fn ($page) => $page->where('initialPosts.0.body', 'New instance')
+    );
+});
+
+it('has link preview tags in the initial html', function () {
+    Http::fake();
+
+    $this->withoutVite()->get('/')
+        ->assertSee('<meta property="og:title" content="'.config('app.name').': social media without the scroll" />', false)
+        ->assertSee('<meta property="og:description"', false)
+        ->assertSee('<meta property="og:image" content="'.asset('social-card.png').'" />', false)
+        ->assertSee('<meta name="twitter:card" content="summary_large_image" />', false);
+
+    expect(public_path('social-card.png'))->toBeFile();
 });

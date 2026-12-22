@@ -13,8 +13,8 @@ use RuntimeException;
 /**
  * A real FeedAggregator that throws for chosen accounts a set number of times before
  * behaving normally, so /feed/accounts/{account} answers with a 500 — the Bloom-side
- * failure the feed's per-account retry is built to recover from. Provider-side errors
- * can't be used for this: FeedAggregator::fetchAccount() catches those itself.
+ * failure the feed's per-account retry is built to recover from. For a provider-side
+ * failure, fake the provider's own response instead.
  */
 class FlakyFeedAggregator extends FeedAggregator
 {

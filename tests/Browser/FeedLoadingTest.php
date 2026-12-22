@@ -3,6 +3,7 @@
 use App\Models\SocialAccount;
 use App\Models\User;
 use App\Services\Feed\FeedAggregator;
+use Illuminate\Support\Facades\Http;
 use Tests\Support\FakeMastodon;
 use Tests\Support\FlakyFeedAggregator;
 
@@ -60,6 +61,30 @@ test('an account whose fetch fails once is retried and its posts still arrive', 
         ->assertSee('Up next · 2 posts')
         ->assertSee('Hello from the first instance')
         ->assertSee('Hello from the second instance')
+        ->assertDontSee('retrying');
+});
+
+test('an account whose provider fails once is retried and its posts still arrive', function () {
+    $user = User::factory()->withPasskey()->create();
+    SocialAccount::factory()->for($user)->create([
+        'provider' => 'mastodon',
+        'instance_url' => 'https://flaky.example',
+        'handle' => '@reader@flaky.example',
+    ]);
+
+    Http::fake([
+        'https://flaky.example/api/v1/timelines/home*' => Http::sequence()
+            ->push(null, 503)
+            ->push([FakeMastodon::status('301', 'Hello after the outage', now()->subMinutes(5)->toIso8601String())])
+            ->whenEmpty(Http::response([])),
+        '*' => Http::response([], 404),
+    ]);
+
+    $this->actingAs($user);
+
+    visit('/feed')
+        ->click('[aria-label="Show upcoming posts"]')
+        ->assertSee('Hello after the outage')
         ->assertDontSee('retrying');
 });
 

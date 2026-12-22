@@ -81,7 +81,10 @@ class FeedAggregator
      * the single-account JSON endpoint, since a lone account has nothing to dedupe
      * against.
      *
-     * @return array{posts: array<int, array<string, mixed>>, next_cursor: ?string}
+     * 'failed' is only present (and true) when the fetch hit an error worth retrying, which
+     * is what tells an outage apart from an account that genuinely has no more posts.
+     *
+     * @return array{posts: array<int, array<string, mixed>>, next_cursor: ?string, failed?: bool}
      */
     public function fetchAccount(User $user, SocialAccount $account, ?string $cursor = null, bool $mentionsEnabled = false): array
     {
@@ -255,7 +258,7 @@ class FeedAggregator
                 'error' => $e->getMessage(),
             ]);
 
-            return ['posts' => [], 'next_cursor' => null];
+            return ['posts' => [], 'next_cursor' => null, 'failed' => $this->isTemporaryFailure($e)];
         } catch (\Throwable $e) {
             Log::error('Unexpected error fetching feed for account', [
                 'account_id' => $account->id,
@@ -266,7 +269,7 @@ class FeedAggregator
                 'trace' => $e->getTraceAsString(),
             ]);
 
-            return ['posts' => [], 'next_cursor' => null];
+            return ['posts' => [], 'next_cursor' => null, 'failed' => true];
         }
 
         $feedName = $account->feed_name;
@@ -316,6 +319,21 @@ class FeedAggregator
         $normalised = $this->applyAgeCutoff($normalised, $this->resolveMaxAgeDays($user, $account));
 
         return ['posts' => $normalised, 'next_cursor' => $nextCursor];
+    }
+
+    /**
+     * Timeouts, rate limits and provider-side errors can clear up by themselves. Any other
+     * 4xx (a revoked token, say) needs the user to act, so retrying it would be pointless.
+     */
+    private function isTemporaryFailure(ConnectionException|RequestException $e): bool
+    {
+        if ($e instanceof ConnectionException) {
+            return true;
+        }
+
+        $status = $e->response->status();
+
+        return $status >= 500 || in_array($status, [408, 429], true);
     }
 
     /**

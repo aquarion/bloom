@@ -20,6 +20,12 @@ class FeedAccountController extends Controller
 
         $result = $this->aggregator->fetchAccount($user, $account, $cursor, mentionsEnabled: true);
 
+        // A non-2xx is what makes useFeedQueue retry; a 200 with no cursor would read as
+        // "no more posts" and drop the account for the rest of the session (#409).
+        if ($result['failed'] ?? false) {
+            return response()->json(['message' => 'This account could not be loaded right now.'], 503);
+        }
+
         $posts = $this->aggregator->applyMuteWords($result['posts'], $user->getPreference('mute_words', []));
         $posts = $this->aggregator->applyCwWhitelist($posts, $user->getPreference('cw_label_whitelist', []));
 

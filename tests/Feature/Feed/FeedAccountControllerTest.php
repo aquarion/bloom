@@ -2,11 +2,10 @@
 
 use App\Models\SocialAccount;
 use App\Models\User;
-use App\Services\Bluesky\BlueskyFeedService;
 use App\Services\Feed\FeedAggregator;
-use App\Services\Mastodon\MastodonFeedService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Http;
 
 uses(RefreshDatabase::class);
 
@@ -85,21 +84,38 @@ it('redirects guests to login', function () {
     $this->get(route('feed.accounts.show', $account))->assertRedirect(route('login'));
 });
 
-it('returns an empty result instead of a 500 when the provider throws through the real aggregator', function () {
-    $user = User::factory()->withPasskey()->create();
-    $account = SocialAccount::factory()->for($user)->create([
+function mastodonAccountAnswering(mixed $response): SocialAccount
+{
+    $account = SocialAccount::factory()->for(User::factory()->withPasskey())->create([
         'provider' => 'mastodon',
         'feed_type' => 'home',
+        'instance_url' => 'https://social.example',
     ]);
 
-    $mastodon = Mockery::mock(MastodonFeedService::class);
-    $mastodon->shouldReceive('getHomeTimeline')->andThrow(new ConnectionException('timeout'));
-    app()->instance(MastodonFeedService::class, $mastodon);
-    app()->instance(BlueskyFeedService::class, Mockery::mock(BlueskyFeedService::class));
-    app()->forgetInstance(FeedAggregator::class);
+    Http::fake(['https://social.example/api/v1/timelines/home*' => $response]);
 
-    $this->actingAs($user)
+    return $account;
+}
+
+it('answers 503 for a temporary provider failure, so the feed retries the account', function (Closure $response) {
+    $account = mastodonAccountAnswering($response());
+
+    $this->actingAs($account->user)
+        ->getJson(route('feed.accounts.show', $account))
+        ->assertServiceUnavailable();
+})->with([
+    'timeout' => [fn () => fn () => throw new ConnectionException('timeout')],
+    'server error' => [fn () => Http::response(null, 503)],
+    'rate limit' => [fn () => Http::response(null, 429)],
+]);
+
+it('answers 200 with no more pages when the account needs reconnecting', function () {
+    $account = mastodonAccountAnswering(Http::response(null, 401));
+
+    $this->actingAs($account->user)
         ->getJson(route('feed.accounts.show', $account))
         ->assertOk()
-        ->assertJson(['posts' => [], 'next_cursor' => null]);
+        ->assertExactJson(['posts' => [], 'next_cursor' => null]);
+
+    expect($account->refresh()->auth_failed_at)->not->toBeNull();
 });

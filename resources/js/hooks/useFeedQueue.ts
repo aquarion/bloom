@@ -19,6 +19,14 @@ const HISTORY_CAP = 50;
 // on every refill tick, since a failed fetch's cursor deliberately isn't
 // treated as "exhausted" (see the enqueue reducer case below).
 const MAX_ACCOUNT_RETRIES = 3;
+// Wait before retrying after the 1st and 2nd consecutive failure. With an
+// empty queue the refill effect re-fires as soon as a failure lands, so
+// without a pause all the retries would be spent within a brief outage.
+const RETRY_DELAYS_MS = [1000, 5000];
+
+function wait(ms: number): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 type AccountCursors = Record<number, string | null>;
 
@@ -321,7 +329,7 @@ export function useFeedQueue({
     const fetchMore = useCallback(
         // Promise chaining rather than async/await + try/finally — the
         // React Compiler can't lower a try without a catch clause.
-        (cursors: AccountCursors) => {
+        (cursors: AccountCursors, failureCounts: Record<number, number>) => {
             if (fetchingRef.current) {
                 return;
             }
@@ -337,9 +345,16 @@ export function useFeedQueue({
             fetchingRef.current = true;
 
             return Promise.all(
-                active.map(([accountId, cursor]) =>
-                    fetchAccount(Number(accountId), cursor),
-                ),
+                active.map(async ([id, cursor]) => {
+                    const accountId = Number(id);
+                    const failures = failureCounts[accountId] ?? 0;
+
+                    if (failures > 0) {
+                        await wait(RETRY_DELAYS_MS[failures - 1] ?? 0);
+                    }
+
+                    return fetchAccount(accountId, cursor);
+                }),
             )
                 .then((results) => {
                     const posts = results.flatMap((result) =>
@@ -407,9 +422,9 @@ export function useFeedQueue({
 
     useEffect(() => {
         if (queue.length <= REFILL_THRESHOLD) {
-            fetchMore(state.cursors);
+            fetchMore(state.cursors, state.failureCounts);
         }
-    }, [queue.length, state.cursors, fetchMore]);
+    }, [queue.length, state.cursors, state.failureCounts, fetchMore]);
 
     const advance = useCallback(() => {
         dispatch({ type: 'advance' });

@@ -143,10 +143,10 @@ function WelcomeView({
                 </div>
 
                 {/* Content layer: kept clear of the CTA above and attribution below, with images
-                    capped so a photo, its caption and a link card fit in what's left. */}
+                    and captions capped so a photo, its caption and a link card fit in what's left. */}
                 <div
                     ref={contentRef}
-                    className="absolute inset-x-0 top-52 bottom-24 z-10 [--post-image-max-height:max(10rem,calc(100vh-32rem))]"
+                    className="absolute inset-x-0 top-52 bottom-24 z-10 [--post-image-max-height:max(10rem,calc(100vh-32rem))] **:data-[slot=post-caption]:line-clamp-3"
                 >
                     {/* Keyed so an image post doesn't inherit the previous one's carousel position.
                         Image posts time themselves (one turn per image) and advance directly. */}

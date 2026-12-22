@@ -318,6 +318,27 @@ it('does not serve posts cached from a previously configured instance', function
     );
 });
 
+it('shows link cards without their preview image, so they fit beneath the sign-up buttons', function () {
+    $status = mastodonStatus('1', 'Worth a read');
+    $status['card'] = [
+        'url' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+        'title' => 'An article',
+        'description' => 'About something',
+        'image' => 'https://example.com/preview.jpg',
+    ];
+
+    Http::fake([
+        config('feed.welcome_instance').'/api/v1/timelines/public*' => Http::response([$status]),
+    ]);
+
+    $this->withoutVite()->get('/')->assertInertia(
+        fn ($page) => $page->component('welcome', false)
+            ->where('initialPosts.0.link_title', 'An article')
+            ->where('initialPosts.0.link_image', null)
+            ->where('initialPosts.0.link_youtube_id', null)
+    );
+});
+
 it('has link preview tags in the initial html', function () {
     Http::fake();
 

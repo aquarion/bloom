@@ -102,7 +102,14 @@ class WelcomeController extends Controller
         $normalised = array_map(
             fn (array $status) => array_merge(
                 $this->normalizer->fromMastodon($status, $instance, mentionsEnabled: false),
-                ['feed_type' => 'public_mastodon', 'feed_name' => $instance],
+                [
+                    'feed_type' => 'public_mastodon',
+                    'feed_name' => $instance,
+                    // Keep link cards to text only: a large preview image or video
+                    // thumbnail doesn't fit beneath the sign-up buttons.
+                    'link_image' => null,
+                    'link_youtube_id' => null,
+                ],
             ),
             array_filter($statuses, $this->canFeature(...)),
         );

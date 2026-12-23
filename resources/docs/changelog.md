@@ -16,6 +16,19 @@ Notable changes to the Bloom application, newest first.
 - **Fixed** — posts on the front page could slide underneath the Sign up and Log in buttons, and posts with images stayed on screen for twice as long as they should.
 - **Fixed** — some automated posts showed raw HTML such as `<p>` tags in their text.
 
+## 2026-11-13 — Milestone 1.16.8
+
+- **Fixed** — if the passkey check failed or was cancelled when you disconnected an account, nothing seemed to happen. Bloom now says what went wrong.
+
+## 2026-10-10 — Milestone 1.15.7
+
+- **Always show a type of content warning** — when a post is hidden behind a content warning, you can now choose "Always" as well as "Show anyway". It adds that type of warning to the ones you always show in Feed settings.
+- **Link cards in quoted and replied-to posts** — the box previewing a quoted or replied-to post now shows its link card. Before, a post that was only a link showed up as an empty box.
+
+## 2026-08-20 — Milestone 1.15.1
+
+- **Fixed** — a post you'd revealed from behind a content warning was hidden again when it appeared as the replied-to post later in the same thread.
+
 ## 2026-08-18 — Milestone 1.15
 
 - **Faster feed startup** — the feed page now shows a loading spinner immediately and streams in posts from each connected account as they arrive, instead of waiting for every account (or the slowest one) before showing anything.

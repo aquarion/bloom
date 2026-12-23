@@ -28,10 +28,12 @@ return [
     // Set to null to disable. Overrideable per-user via feed_preferences.
     'max_age_days' => env('FEED_MAX_AGE_DAYS', 7),
 
-    // Mastodon instance whose local timeline plays on the public welcome page. Only posts
-    // written on this instance are shown, so its moderators set the tone of the front page —
-    // pick a small, well-moderated one that allows signed-out timeline access.
-    'welcome_instance' => env('FEED_WELCOME_INSTANCE', 'photog.social'),
+    // Mastodon instance whose public timeline plays on the welcome page. It has to allow
+    // signed-out timeline access. Ask its admins before pointing this at a new one.
+    'welcome_instance' => env('FEED_WELCOME_INSTANCE', 'fosstodon.org'),
+
+    // Play only posts written on that instance, leaving out ones it received from others.
+    'welcome_local_only' => env('FEED_WELCOME_LOCAL_ONLY', false),
 
     // When enabled, intercepts Mastodon/Bluesky API calls with fixture data (see
     // App\Services\Feed\FeedDemoFixtures) so the feed can be previewed locally without a

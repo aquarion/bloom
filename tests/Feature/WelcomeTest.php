@@ -268,17 +268,18 @@ it('serves stale cache when all fetched posts are filtered out', function () {
     );
 });
 
-it('asks only for posts written on the configured instance', function () {
+it('asks only for posts written on the instance when configured to', function (bool $localOnly) {
+    config(['feed.welcome_local_only' => $localOnly]);
     Http::fake([
         config('feed.welcome_instance').'/api/v1/timelines/public*' => Http::response([
-            mastodonStatus('1', 'Local post'),
+            mastodonStatus('1', 'Hello'),
         ]),
     ]);
 
     $this->withoutVite()->get('/');
 
-    Http::assertSent(fn ($request) => $request->data()['local'] === 'true');
-});
+    Http::assertSent(fn ($request) => isset($request->data()['local']) === $localOnly);
+})->with([true, false]);
 
 it('only features authors who opted in to discovery, and no bots', function () {
     $withAuthor = function (string $id, string $body, array $author): array {

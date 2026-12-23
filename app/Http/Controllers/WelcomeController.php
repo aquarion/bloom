@@ -70,7 +70,7 @@ class WelcomeController extends Controller
 
     private function instance(): string
     {
-        return config('feed.welcome_instance', 'photog.social');
+        return config('feed.welcome_instance', 'fosstodon.org');
     }
 
     /**
@@ -94,7 +94,7 @@ class WelcomeController extends Controller
         $statuses = Http::timeout(10)
             ->get("https://{$instance}/api/v1/timelines/public", [
                 'limit' => 40,
-                'local' => 'true',
+                ...(config('feed.welcome_local_only') ? ['local' => 'true'] : []),
             ])
             ->throw()
             ->json();

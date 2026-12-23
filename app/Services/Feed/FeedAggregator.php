@@ -81,8 +81,10 @@ class FeedAggregator
      * the single-account JSON endpoint, since a lone account has nothing to dedupe
      * against.
      *
-     * 'failed' is only present (and true) when the fetch hit an error worth retrying, which
-     * is what tells an outage apart from an account that genuinely has no more posts.
+     * 'failed' is true when the fetch hit a temporary provider error, or an unexpected one
+     * such as a malformed payload. It tells those apart from an account that genuinely has no
+     * more posts. An unexpected error may well repeat, but the feed gives up after a few tries
+     * and says the account failed, where an empty page would drop it silently.
      *
      * @return array{posts: array<int, array<string, mixed>>, next_cursor: ?string, failed?: bool}
      */

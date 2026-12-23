@@ -810,6 +810,50 @@ it('spaces out retries and gives up after three failures in a row', async () => 
     }
 });
 
+it("keeps refilling from a healthy account during another account's retry pause", async () => {
+    vi.useFakeTimers();
+
+    try {
+        vi.mocked(axios.isAxiosError).mockReturnValue(false);
+        vi.mocked(axios.get).mockImplementation(((
+            url: string,
+            config?: GetConfig,
+        ) => {
+            if (url === '/feed/accounts/2') {
+                return Promise.reject(new Error('still down'));
+            }
+
+            const page = Number(config?.params?.cursor ?? 1);
+
+            return Promise.resolve({
+                data: {
+                    posts: [makePost(`page${page}`)],
+                    next_cursor: page < 3 ? String(page + 1) : null,
+                },
+            });
+        }) as never);
+
+        const twoAccounts = [{ id: 1 }, { id: 2 }];
+        const { result } = renderHook(() =>
+            useFeedQueue({ accounts: twoAccounts }),
+        );
+
+        // Well inside the 1 second pause before account 2's first retry.
+        await act(() => vi.advanceTimersByTimeAsync(100));
+
+        expect(result.current.current?.id).toBe('page1');
+        expect(result.current.queue.map((p) => p.id)).toEqual([
+            'page2',
+            'page3',
+        ]);
+
+        // One request per page for account 1, and only the first try for account 2.
+        expect(axios.get).toHaveBeenCalledTimes(4);
+    } finally {
+        vi.useRealTimers();
+    }
+});
+
 it('skips posts with cw_text when cwBehavior is skip', async () => {
     const cwPost = makePost('cw1');
     cwPost.cw_text = 'Content warning';

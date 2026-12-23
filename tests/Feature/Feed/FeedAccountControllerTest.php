@@ -97,7 +97,7 @@ function mastodonAccountAnswering(mixed $response): SocialAccount
     return $account;
 }
 
-it('answers 503 for a temporary provider failure, so the feed retries the account', function (Closure $response) {
+it('answers 503 when a provider fetch goes wrong, so the feed retries the account', function (Closure $response) {
     $account = mastodonAccountAnswering($response());
 
     $this->actingAs($account->user)
@@ -107,6 +107,7 @@ it('answers 503 for a temporary provider failure, so the feed retries the accoun
     'timeout' => [fn () => fn () => throw new ConnectionException('timeout')],
     'server error' => [fn () => Http::response(null, 503)],
     'rate limit' => [fn () => Http::response(null, 429)],
+    'malformed payload' => [fn () => Http::response('<html>not json</html>')],
 ]);
 
 it('answers 200 with no more pages when the account needs reconnecting', function () {

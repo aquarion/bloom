@@ -324,56 +324,49 @@ export function useFeedQueue({
         [],
     );
 
-    const fetchingRef = useRef(false);
+    // The last page attempt made for each account, as cursor plus failure
+    // count. Every outcome changes one or the other, so comparing against it
+    // stops a refill repeating an attempt that's in flight or already done.
+    const attemptsRef = useRef<Record<number, string>>({});
 
+    // Each account refills independently and is queued as it resolves, so one
+    // that's slow, or pausing before a retry, doesn't hold up the others.
     const fetchMore = useCallback(
-        // Promise chaining rather than async/await + try/finally — the
-        // React Compiler can't lower a try without a catch clause.
         (cursors: AccountCursors, failureCounts: Record<number, number>) => {
-            if (fetchingRef.current) {
-                return;
-            }
+            for (const [id, cursor] of Object.entries(cursors)) {
+                const accountId = Number(id);
+                const failures = failureCounts[accountId] ?? 0;
+                const attempt = `${failures}:${cursor}`;
 
-            const active = Object.entries(cursors).filter(
-                (entry): entry is [string, string] => entry[1] !== null,
-            );
+                if (
+                    cursor === null ||
+                    attemptsRef.current[accountId] === attempt
+                ) {
+                    continue;
+                }
 
-            if (active.length === 0) {
-                return;
-            }
+                attemptsRef.current[accountId] = attempt;
 
-            fetchingRef.current = true;
+                const pause =
+                    failures > 0
+                        ? wait(RETRY_DELAYS_MS[failures - 1] ?? 0)
+                        : Promise.resolve();
 
-            return Promise.all(
-                active.map(async ([id, cursor]) => {
-                    const accountId = Number(id);
-                    const failures = failureCounts[accountId] ?? 0;
-
-                    if (failures > 0) {
-                        await wait(RETRY_DELAYS_MS[failures - 1] ?? 0);
-                    }
-
-                    return fetchAccount(accountId, cursor);
-                }),
-            )
-                .then((results) => {
-                    const posts = results.flatMap((result) =>
-                        result.posts.filter(filterPost),
-                    );
-                    // Append, not sortedMerge: once something's queued, a
-                    // refill page shouldn't reorder it out from under the
-                    // user even if the new page happens to skew newer.
-                    dispatch({
-                        type: 'enqueue',
-                        posts,
-                        results,
-                        bufferSize,
-                        sortedMerge: false,
+                pause
+                    .then(() => fetchAccount(accountId, cursor))
+                    .then((result) => {
+                        // Append, not sortedMerge: once something's queued, a
+                        // refill page shouldn't reorder it out from under the
+                        // user even if the new page happens to skew newer.
+                        dispatch({
+                            type: 'enqueue',
+                            posts: result.posts.filter(filterPost),
+                            results: [result],
+                            bufferSize,
+                            sortedMerge: false,
+                        });
                     });
-                })
-                .finally(() => {
-                    fetchingRef.current = false;
-                });
+            }
         },
         [fetchAccount, filterPost, bufferSize],
     );

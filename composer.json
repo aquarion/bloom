@@ -16,7 +16,9 @@
 	"// ext-opentelemetry": "Deliberately not a platform require, and config.platform.ext-opentelemetry below fakes it present for a transitive require - the extension is prod-only and open-telemetry/opentelemetry-auto-laravel already no-ops safely without it. Removing either would re-break composer install on machines that lack the extension (dev/cloud sandboxes).",
 	"require": {
 		"php": "^8.4",
+		"ext-openssl": "*",
 		"ext-redis": "*",
+		"firebase/php-jwt": "^7.0",
 		"inertiajs/inertia-laravel": "^3.0",
 		"laravel/framework": "^13.7",
 		"laravel/octane": "^2.17",

@@ -99,7 +99,7 @@ it('states the configured inactivity periods in the privacy policy', function ()
 
     $this->withoutVite()->get('/docs/privacy')
         ->assertInertia(fn ($page) => $page
-            ->where('content', fn ($content) => str_contains($content, "sign in for {$archiveDays} days")
+            ->where('content', fn ($content) => str_contains($content, "use Bloom for {$archiveDays} days")
                 && str_contains($content, "warning after {$warningDays} days"))
         );
 });

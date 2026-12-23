@@ -12,7 +12,7 @@ When you create an account, we collect:
 - **Name and email address** — to identify your account and send emails about it, such as passkey recovery and inactivity warnings.
 - **Passkey credentials** — a cryptographic public key, credential ID, and usage counter enabling passwordless sign-in. Your private key never leaves your device.
 - **Session data** — IP address, browser user agent, and activity timestamps to maintain your login session.
-- **Sign-in activity** — when you last signed in, and whether we have sent you an inactivity warning, so we can archive accounts that are no longer used.
+- **Account activity** — when you last used Bloom while signed in, recorded at most once an hour, and whether we have sent you an inactivity warning, so we can archive accounts that are no longer used.
 - **Social account credentials** — your Mastodon handle and instance URL, or your Bluesky handle, and OAuth tokens used to fetch your home feed.
 
 We also collect:
@@ -27,7 +27,7 @@ We also collect:
 | Passkey credentials | Authentication | Contract (UK GDPR Art. 6(1)(b)) |
 | Session data | Maintaining your login session | Contract (UK GDPR Art. 6(1)(b)) |
 | Social credentials and tokens | Fetching your social feed | Contract (UK GDPR Art. 6(1)(b)) |
-| Sign-in activity | Warning about and archiving inactive accounts | Legitimate interests (UK GDPR Art. 6(1)(f)) |
+| Account activity | Warning about and archiving inactive accounts | Legitimate interests (UK GDPR Art. 6(1)(f)) |
 | Archived account data (see section 5) | Letting you restore or delete an archived account | Legitimate interests (UK GDPR Art. 6(1)(f)) |
 | Analytics | Product improvement | Legitimate interests (UK GDPR Art. 6(1)(f)) |
 
@@ -52,7 +52,7 @@ We use your data only to operate Bloom. We do not sell your data, share it with 
 
 ### Inactive accounts
 
-If you don't sign in for 90 days, we archive your account. We aim to email you a warning after 83 days, and we email you again once the account is archived. The 90 days run from the last time you signed in with a passkey or added one, so using Bloom while already signed in doesn't restart them. Accounts that haven't been signed in to since we introduced archiving in July 2026 are not archived automatically.
+If you don't use Bloom for 90 days, we archive your account. We aim to email you a warning after 83 days, and we email you again once the account is archived. Signing in, or opening any page while signed in, restarts the 90 days. Accounts that haven't been used since we introduced archiving in July 2026 are not archived automatically.
 
 When we archive an account, we delete the account itself, including your email address, your feed preferences, and the OAuth tokens for your social accounts. We keep:
 

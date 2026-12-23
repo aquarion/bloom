@@ -773,9 +773,85 @@ it('retries a failed account on the next fetch instead of permanently treating i
     // The empty queue (0 <= REFILL_THRESHOLD) triggers an automatic refill —
     // it should retry account 1 rather than treating the failure's cursor as
     // "exhausted" and never fetching it again.
-    await waitFor(() => expect(result.current.current?.id).toBe('recovered'));
+    // The timeout allows for the pause before the first retry.
+    await waitFor(() => expect(result.current.current?.id).toBe('recovered'), {
+        timeout: 3000,
+    });
     expect(calls).toBeGreaterThanOrEqual(2);
     expect(result.current.failedAccounts).toBe(0);
+});
+
+it('spaces out retries and gives up after three failures in a row', async () => {
+    vi.useFakeTimers();
+
+    try {
+        vi.mocked(axios.isAxiosError).mockReturnValue(false);
+        vi.mocked(axios.get).mockReset();
+        vi.mocked(axios.get).mockRejectedValue(new Error('still down'));
+
+        renderHook(() => useFeedQueue({ accounts: oneAccount }));
+
+        await act(() => vi.advanceTimersByTimeAsync(0));
+        expect(axios.get).toHaveBeenCalledTimes(1);
+
+        await act(() => vi.advanceTimersByTimeAsync(1000));
+        expect(axios.get).toHaveBeenCalledTimes(2);
+
+        await act(() => vi.advanceTimersByTimeAsync(4000));
+        expect(axios.get).toHaveBeenCalledTimes(2);
+
+        await act(() => vi.advanceTimersByTimeAsync(1000));
+        expect(axios.get).toHaveBeenCalledTimes(3);
+
+        await act(() => vi.advanceTimersByTimeAsync(60_000));
+        expect(axios.get).toHaveBeenCalledTimes(3);
+    } finally {
+        vi.useRealTimers();
+    }
+});
+
+it("keeps refilling from a healthy account during another account's retry pause", async () => {
+    vi.useFakeTimers();
+
+    try {
+        vi.mocked(axios.isAxiosError).mockReturnValue(false);
+        vi.mocked(axios.get).mockImplementation(((
+            url: string,
+            config?: GetConfig,
+        ) => {
+            if (url === '/feed/accounts/2') {
+                return Promise.reject(new Error('still down'));
+            }
+
+            const page = Number(config?.params?.cursor ?? 1);
+
+            return Promise.resolve({
+                data: {
+                    posts: [makePost(`page${page}`)],
+                    next_cursor: page < 3 ? String(page + 1) : null,
+                },
+            });
+        }) as never);
+
+        const twoAccounts = [{ id: 1 }, { id: 2 }];
+        const { result } = renderHook(() =>
+            useFeedQueue({ accounts: twoAccounts }),
+        );
+
+        // Well inside the 1 second pause before account 2's first retry.
+        await act(() => vi.advanceTimersByTimeAsync(100));
+
+        expect(result.current.current?.id).toBe('page1');
+        expect(result.current.queue.map((p) => p.id)).toEqual([
+            'page2',
+            'page3',
+        ]);
+
+        // One request per page for account 1, and only the first try for account 2.
+        expect(axios.get).toHaveBeenCalledTimes(4);
+    } finally {
+        vi.useRealTimers();
+    }
 });
 
 it('skips posts with cw_text when cwBehavior is skip', async () => {

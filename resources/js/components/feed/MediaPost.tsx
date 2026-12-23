@@ -61,7 +61,9 @@ export function MediaPost({
                 />
                 {post.body && (
                     <div className="shrink-0 border-t border-white/10 px-4 py-3 text-sm leading-snug text-white/80">
-                        <EmojiText text={post.body} emojis={post.emojis} />
+                        <div data-slot="post-caption">
+                            <EmojiText text={post.body} emojis={post.emojis} />
+                        </div>
                     </div>
                 )}
                 {post.poll && (

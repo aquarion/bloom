@@ -33,6 +33,7 @@
     </style>
 
     <x-icons />
+    <x-social-meta />
 
     @fonts
 

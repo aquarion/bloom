@@ -29,7 +29,10 @@ return Application::configure(basePath: dirname(__DIR__))
             RecordUserActivity::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
-            AddLinkHeadersForPreloadedAssets::class,
+            // Capped because nginx answers 502 when response headers outgrow its 4 KB buffer,
+            // which one entry per JS chunk did on the connections page. The rest are still
+            // preloaded by tags in the HTML.
+            AddLinkHeadersForPreloadedAssets::using(8),
             SecurityHeaders::class,
         ]);
     })

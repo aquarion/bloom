@@ -473,12 +473,39 @@ class PostNormalizer
 
     private function extractBody(string $html, array $apiMentions = [], ?string $originAcct = null): array
     {
-        $withBreaks = str_replace(['</p>', '<br>', '<br/>'], "\n", $html);
+        $withBreaks = $this->breaksToNewlines($html);
         $text = html_entity_decode(strip_tags($withBreaks), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $text = $this->stripEscapedMarkup($text);
         $text = preg_replace('/\n{3,}/', "\n\n", $text) ?? $text;
         $text = $this->stripHashtags($this->stripUrls(trim($text)));
 
         return $this->classifyMastodonMentions($text, $apiMentions, $originAcct);
+    }
+
+    private function breaksToNewlines(string $html): string
+    {
+        return preg_replace('#</p>|<br\s*/?>#i', "\n", $html) ?? $html;
+    }
+
+    /**
+     * Feed-to-Mastodon bots often post a page's HTML source as text, so it arrives escaped a
+     * second time and a decoded body still reads "<p>T&auml;glich</p>". Only a complete
+     * <p>…</p> pair counts as that, and only common formatting tags are removed, so someone
+     * writing about a tag ("use <br> here", "<div>") or typing "<3" keeps their text.
+     */
+    private function stripEscapedMarkup(string $text): string
+    {
+        if (! preg_match('#<p(?:\s[^<>]*)?>.*</p>#is', $text)) {
+            return $text;
+        }
+
+        $stripped = preg_replace(
+            '#</?(?:p|br|a|span|strong|b|em|i|ul|ol|li|blockquote)(?:\s[^<>]*)?/?>#i',
+            '',
+            $this->breaksToNewlines($text),
+        );
+
+        return $stripped === null ? $text : html_entity_decode($stripped, ENT_QUOTES | ENT_HTML5, 'UTF-8');
     }
 
     /**

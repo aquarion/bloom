@@ -10,9 +10,11 @@ use Inertia\Inertia;
 
 class WelcomeController extends Controller
 {
-    private const DATA_KEY = 'welcome.posts.data';
+    // Suffixed with the instance, so that switching instance doesn't keep serving posts
+    // cached from the old one.
+    private const DATA_KEY = 'welcome.posts.data:';
 
-    private const FRESH_KEY = 'welcome.posts.fresh';
+    private const FRESH_KEY = 'welcome.posts.fresh:';
 
     private const DATA_TTL = 7 * 24 * 3600;
 
@@ -34,20 +36,24 @@ class WelcomeController extends Controller
 
     private function getPosts(): array
     {
-        $cached = Cache::get(self::DATA_KEY);
+        $instance = $this->instance();
+        $dataKey = self::DATA_KEY.$instance;
+        $freshKey = self::FRESH_KEY.$instance;
 
-        if ($cached !== null && Cache::has(self::FRESH_KEY)) {
+        $cached = Cache::get($dataKey);
+
+        if ($cached !== null && Cache::has($freshKey)) {
             return $cached;
         }
 
         try {
-            $posts = $this->fetchAndNormalize();
+            $posts = $this->fetchAndNormalize($instance);
 
             if (empty($posts)) {
                 Log::warning('Welcome page post fetch returned no usable posts');
             } else {
-                Cache::put(self::DATA_KEY, $posts, now()->addSeconds(self::DATA_TTL));
-                Cache::put(self::FRESH_KEY, true, now()->addSeconds(self::FRESH_TTL));
+                Cache::put($dataKey, $posts, now()->addSeconds(self::DATA_TTL));
+                Cache::put($freshKey, true, now()->addSeconds(self::FRESH_TTL));
 
                 return $posts;
             }
@@ -62,13 +68,33 @@ class WelcomeController extends Controller
         return $this->fallbackPosts();
     }
 
-    private function fetchAndNormalize(): array
+    private function instance(): string
     {
-        $instance = config('feed.welcome_instance', 'mastodon.social');
+        return config('feed.welcome_instance', 'kind.social');
+    }
 
+    /**
+     * Whether an author has opted in to being featured, and isn't automated. Mastodon's
+     * `discoverable` flag is the closest thing to consent for appearing on a page like this.
+     *
+     * @param  array<string, mixed>  $status
+     */
+    private function canFeature(array $status): bool
+    {
+        $author = $status['account'] ?? [];
+
+        return ($author['discoverable'] ?? false) === true && ! ($author['bot'] ?? false);
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function fetchAndNormalize(string $instance): array
+    {
         $statuses = Http::timeout(10)
             ->get("https://{$instance}/api/v1/timelines/public", [
                 'limit' => 40,
+                ...(config('feed.welcome_local_only') ? ['local' => 'true'] : []),
             ])
             ->throw()
             ->json();
@@ -76,9 +102,16 @@ class WelcomeController extends Controller
         $normalised = array_map(
             fn (array $status) => array_merge(
                 $this->normalizer->fromMastodon($status, $instance, mentionsEnabled: false),
-                ['feed_type' => 'public_mastodon', 'feed_name' => $instance],
+                [
+                    'feed_type' => 'public_mastodon',
+                    'feed_name' => $instance,
+                    // Keep link cards to text only: a large preview image or video
+                    // thumbnail doesn't fit beneath the sign-up buttons.
+                    'link_image' => null,
+                    'link_youtube_id' => null,
+                ],
             ),
-            $statuses,
+            array_filter($statuses, $this->canFeature(...)),
         );
 
         return array_values(array_filter(
@@ -90,15 +123,15 @@ class WelcomeController extends Controller
     private function fallbackPosts(): array
     {
         $now = now()->toIso8601String();
-        $instance = config('feed.welcome_instance', 'mastodon.social');
 
+        // No feed_name: these are made up, so they mustn't be credited to a real instance.
         return [
             [
                 'id' => 'welcome_1',
                 'source' => 'mastodon',
                 'source_handle' => '',
                 'feed_type' => 'public_mastodon',
-                'feed_name' => $instance,
+                'feed_name' => null,
                 'author_name' => 'example_user',
                 'author_handle' => '@example_user@example.social',
                 'author_avatar' => '',
@@ -124,7 +157,7 @@ class WelcomeController extends Controller
                 'source' => 'mastodon',
                 'source_handle' => '',
                 'feed_type' => 'public_mastodon',
-                'feed_name' => $instance,
+                'feed_name' => null,
                 'author_name' => 'example_user2',
                 'author_handle' => '@example_user2@example.social',
                 'author_avatar' => '',

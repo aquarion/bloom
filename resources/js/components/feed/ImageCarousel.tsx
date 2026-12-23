@@ -100,7 +100,7 @@ export function ImageCarousel({
                                 <img
                                     src={src}
                                     alt={item.alt_text ?? ''}
-                                    className={`max-h-[60vh] max-w-full object-contain p-4 transition-[filter] duration-300 ${blurMedia ? 'blur-xl' : ''}`}
+                                    className={`max-h-[var(--post-image-max-height,60vh)] max-w-full object-contain p-4 transition-[filter] duration-300 ${blurMedia ? 'blur-xl' : ''}`}
                                 />
                             )}
                         </div>

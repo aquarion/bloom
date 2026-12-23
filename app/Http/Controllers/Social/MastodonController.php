@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Social;
 
 use App\Enums\ProviderType;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Social\Concerns\CompletesOAuthConnections;
 use App\Models\SocialAccount;
 use App\Rules\SafeInstanceUrl;
 use App\Services\Mastodon\MastodonOAuthService;
@@ -20,12 +21,14 @@ use Inertia\Inertia;
 
 class MastodonController extends Controller
 {
+    use CompletesOAuthConnections;
+
     public function __construct(private MastodonOAuthService $oauth) {}
 
     public function redirect(Request $request)
     {
         // Clear any stale reauth key so a fresh connect never triggers the reauth path in callback
-        session()->forget('mastodon_reauth_account_id');
+        $this->forgetReconnect(ProviderType::Mastodon);
 
         $raw = $request->input('instance_url', '');
         if ($raw && ! str_contains($raw, '://')) {
@@ -46,7 +49,7 @@ class MastodonController extends Controller
         Gate::authorize('update', $account);
         abort_if($account->provider !== ProviderType::Mastodon, 403);
 
-        session(['mastodon_reauth_account_id' => $account->id]);
+        $this->rememberReconnect($account);
 
         $authorizeUrl = $this->startOAuthFlow($account->instance_url);
 
@@ -55,67 +58,19 @@ class MastodonController extends Controller
 
     public function callback(Request $request)
     {
-        $request->validate(['code' => 'required|string', 'state' => 'required|string']);
-
-        $expectedState = session()->pull('mastodon_oauth_state');
-
-        if (! $expectedState || ! hash_equals($expectedState, $request->input('state'))) {
-            abort(422, 'Invalid OAuth state.');
-        }
-
         $instance = session('mastodon_instance');
-        $credentials = $this->oauth->getStoredCredentials($instance);
 
-        $result = $this->oauth->exchangeCode(
-            instance: $instance,
-            code: $request->input('code'),
-            clientId: $credentials['client_id'],
-            clientSecret: $credentials['client_secret'],
-            redirectUri: route('mastodon.callback'),
+        $result = $this->finishSignIn(
+            $request,
+            function () use ($instance): array {
+                // Nothing is stored when the session has expired or the URL was opened directly
+                abort_unless(is_string($instance), 422, 'Invalid OAuth state.');
+
+                return $this->oauth->completeSignIn($instance, route('mastodon.callback'));
+            },
         );
 
-        $reAuthAccountId = session()->pull('mastodon_reauth_account_id');
-
-        if ($reAuthAccountId) {
-            // Scope to provider + instance to prevent a stale key updating the wrong account
-            $account = $request->user()->socialAccounts()
-                ->where('provider', 'mastodon')
-                ->where('instance_url', $instance)
-                ->find($reAuthAccountId);
-
-            if ($account) {
-                $account->update([
-                    'access_token' => $result['access_token'],
-                    'handle' => $result['handle'],
-                    'auth_failed_at' => null,
-                ]);
-
-                return redirect()->route('connections.edit')
-                    ->with('status', 'mastodon-reconnected');
-            }
-        }
-
-        $exists = SocialAccount::existsFor(
-            $request->user(),
-            ProviderType::Mastodon,
-            instanceUrl: $instance,
-            handle: $result['handle'],
-        );
-
-        if ($exists) {
-            return redirect()->route('connections.edit')
-                ->with('status', 'mastodon-already-connected');
-        }
-
-        $request->user()->socialAccounts()->create([
-            'provider' => 'mastodon',
-            'instance_url' => $instance,
-            'access_token' => $result['access_token'],
-            'handle' => $result['handle'],
-        ]);
-
-        return redirect()->route('connections.edit')
-            ->with('status', 'mastodon-connected');
+        return $this->completeConnection($request, ProviderType::Mastodon, $instance, $result);
     }
 
     public function instances(Request $request): JsonResponse

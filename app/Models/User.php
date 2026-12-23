@@ -64,6 +64,19 @@ class User extends Authenticatable
     }
 
     /**
+     * Mark the account as in use, which restarts the inactivity period and
+     * clears any pending warning. Writes at most once an hour.
+     */
+    public function recordActivity(): void
+    {
+        if ($this->last_active_at?->isAfter(now()->subHour())) {
+            return;
+        }
+
+        $this->update(['last_active_at' => now(), 'inactivity_warning_sent_at' => null]);
+    }
+
+    /**
      * Cancel any active subscription for this user.
      *
      * No-op today — this application has no billing/subscription system yet.

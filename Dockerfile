@@ -25,8 +25,12 @@ ARG APP_PR_NUMBER=
 ARG APP_BRANCH=
 ARG VITE_OTEL_EXPORTER_OTLP_ENDPOINT=
 
+# redis is pinned because 6.4.0 added a build option (phpser) that this base
+# image's install-php-extensions (2.13.4) answers wrongly, so the build fails:
+# https://github.com/mlocati/docker-php-extension-installer/issues/1414
+# Unpin it once the base image ships an installer that handles 6.4.0.
 RUN apk add --no-cache git unzip \
-    && install-php-extensions pdo_mysql pdo_sqlite redis pcntl opcache opentelemetry
+    && install-php-extensions pdo_mysql pdo_sqlite redis-6.3.0 pcntl opcache opentelemetry
 
 # Copy the exact Node 26 binaries from the node-deps stage so that npm ci
 # and npm run build use the same toolchain (wayfinder needs PHP at build time,

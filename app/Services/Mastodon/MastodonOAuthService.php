@@ -2,45 +2,56 @@
 
 namespace App\Services\Mastodon;
 
-use App\Services\OAuth\OAuthClientFactory;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
-use League\OAuth2\Client\Provider\AbstractProvider;
+use Laravel\Socialite\Facades\Socialite;
+use Laravel\Socialite\Two\User;
 
 class MastodonOAuthService
 {
-    private const SCOPES = 'read:statuses read:accounts read:follows';
-
-    public function __construct(private OAuthClientFactory $clients = new OAuthClientFactory) {}
-
     public function getAuthorizeUrl(string $instance, string $redirectUri): string
     {
         $response = Http::timeout(15)->post("{$instance}/api/v1/apps", [
             'client_name' => 'Bloom',
             'redirect_uris' => $redirectUri,
-            'scopes' => self::SCOPES,
+            'scopes' => implode(' ', MastodonProvider::SCOPES),
             'website' => config('app.url'),
         ])->throw()->json();
 
         $this->storeCredentials($instance, $response['client_id'], $response['client_secret']);
 
-        $client = $this->client(
-            $instance,
-            $response['client_id'],
-            $response['client_secret'],
-            $redirectUri,
-            usePkce: $this->supportsPkce($instance),
-        );
+        // A verifier left by an earlier attempt would be sent to a server that never saw its challenge.
+        session()->forget('code_verifier');
 
-        // approval_prompt is a Google setting that the library adds by default.
-        $authorizeUrl = $client->getAuthorizationUrl(['approval_prompt' => null]);
+        $provider = $this->provider($instance, $redirectUri);
 
-        session([
-            'mastodon_oauth_state' => $client->getState(),
-            'mastodon_oauth_code_verifier' => $client->getPkceCode(),
-        ]);
+        if ($this->supportsPkce($instance)) {
+            $provider->enablePKCE();
+        }
 
-        return $authorizeUrl;
+        return $provider->redirect()->getTargetUrl();
+    }
+
+    /**
+     * Finish signing in, using the code and state in the current request.
+     *
+     * @return array{access_token: string, handle: string}
+     */
+    public function completeSignIn(string $instance, string $redirectUri): array
+    {
+        $provider = $this->provider($instance, $redirectUri);
+
+        if (session()->has('code_verifier')) {
+            $provider->enablePKCE();
+        }
+
+        /** @var User $user */
+        $user = $provider->user();
+
+        return [
+            'access_token' => $user->token,
+            'handle' => $user->getNickname(),
+        ];
     }
 
     public function storeCredentials(string $instance, string $clientId, string $clientSecret): void
@@ -59,54 +70,19 @@ class MastodonOAuthService
         ];
     }
 
-    public function exchangeCode(
-        string $instance,
-        string $code,
-        string $clientId,
-        string $clientSecret,
-        string $redirectUri,
-        ?string $codeVerifier = null,
-    ): array {
-        $client = $this->client($instance, $clientId, $clientSecret, $redirectUri);
-
-        if ($codeVerifier !== null) {
-            $client->setPkceCode($codeVerifier);
-        }
-
-        $token = $client->getAccessToken('authorization_code', [
-            'code' => $code,
-            'scope' => self::SCOPES,
+    /**
+     * Built by hand because Socialite's configured drivers expect one fixed client, and
+     * Bloom registers a client with each server.
+     */
+    private function provider(string $instance, string $redirectUri): MastodonProvider
+    {
+        /** @var MastodonProvider $provider */
+        $provider = Socialite::buildProvider(MastodonProvider::class, [
+            ...$this->getStoredCredentials($instance),
+            'redirect' => $redirectUri,
         ]);
 
-        $accountResponse = Http::timeout(15)->withToken($token->getToken())
-            ->get("{$instance}/api/v1/accounts/verify_credentials")
-            ->throw()->json();
-
-        $host = parse_url($instance, PHP_URL_HOST)
-            ?: throw new \InvalidArgumentException("Cannot extract host from instance URL: {$instance}");
-
-        return [
-            'access_token' => $token->getToken(),
-            'handle' => "@{$accountResponse['acct']}@{$host}",
-        ];
-    }
-
-    private function client(
-        string $instance,
-        string $clientId,
-        string $clientSecret,
-        string $redirectUri,
-        bool $usePkce = false,
-    ): AbstractProvider {
-        return $this->clients->make(
-            authorizeUrl: "{$instance}/oauth/authorize",
-            tokenUrl: "{$instance}/oauth/token",
-            clientId: $clientId,
-            clientSecret: $clientSecret,
-            redirectUri: $redirectUri,
-            scopes: explode(' ', self::SCOPES),
-            usePkce: $usePkce,
-        );
+        return $provider->onInstance($instance);
     }
 
     /**
@@ -123,6 +99,6 @@ class MastodonOAuthService
 
         $methods = $response->successful() ? $response->json('code_challenge_methods_supported') : null;
 
-        return is_array($methods) && in_array(AbstractProvider::PKCE_METHOD_S256, $methods, true);
+        return is_array($methods) && in_array('S256', $methods, true);
     }
 }

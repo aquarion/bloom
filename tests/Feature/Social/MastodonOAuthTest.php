@@ -2,8 +2,12 @@
 
 use App\Services\Mastodon\MastodonOAuthService;
 use Illuminate\Http\Client\Request;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
-use League\OAuth2\Client\Provider\Exception\IdentityProviderException;
+use Laravel\Socialite\Two\InvalidStateException;
+
+// Socialite reads its state and PKCE verifier from the request's session.
+beforeEach(fn () => request()->setLaravelSession(session()->driver()));
 
 /**
  * Fake a Mastodon server's app registration and its OAuth server metadata, then return
@@ -27,6 +31,26 @@ function mastodonAuthorizeQuery(mixed $metadata): array
     parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
 
     return $query;
+}
+
+/**
+ * Return from the server to Bloom with the given code, and finish signing in.
+ *
+ * @param  array<string, string>  $session
+ * @return array{access_token: string, handle: string}
+ */
+function completeMastodonSignIn(string $code = 'auth-code', array $session = []): array
+{
+    session([
+        'state' => 'the-state',
+        'mastodon_client_id_https://mastodon.example' => 'fake-client-id',
+        'mastodon_client_secret_https://mastodon.example' => 'fake-client-secret',
+        ...$session,
+    ]);
+    request()->merge(['code' => $code, 'state' => 'the-state']);
+
+    return (new MastodonOAuthService)
+        ->completeSignIn('https://mastodon.example', 'https://bloom.test/auth/mastodon/callback');
 }
 
 it('registers a dynamic client and returns an authorize url', function () {
@@ -56,39 +80,32 @@ it('exchanges a code for an access token', function () {
         ]),
     ]);
 
-    $service = new MastodonOAuthService;
-    $result = $service->exchangeCode(
-        instance: 'https://mastodon.example',
-        code: 'auth-code',
-        clientId: 'fake-client-id',
-        clientSecret: 'fake-client-secret',
-        redirectUri: 'https://bloom.test/auth/mastodon/callback',
-    );
+    $result = completeMastodonSignIn();
 
     expect($result['access_token'])->toBe('user-token-abc')
         ->and($result['handle'])->toBe('@testuser@mastodon.example');
 });
 
 it('sends only the standard authorization parameters to servers without PKCE', function () {
-    session(['mastodon_oauth_code_verifier' => 'left-over-from-an-earlier-attempt']);
+    session(['code_verifier' => 'left-over-from-an-earlier-attempt']);
 
     $query = mastodonAuthorizeQuery(Http::response([], 404));
 
-    expect($query)->toBe([
-        'state' => session('mastodon_oauth_state'),
+    expect($query)->toEqual([
+        'state' => session('state'),
         'scope' => 'read:statuses read:accounts read:follows',
         'response_type' => 'code',
         'redirect_uri' => 'https://bloom.test/auth/mastodon/callback',
         'client_id' => 'fake-client-id',
     ])
         ->and($query['state'])->not->toBeEmpty()
-        ->and(session('mastodon_oauth_code_verifier'))->toBeNull();
+        ->and(session('code_verifier'))->toBeNull();
 });
 
 it('sends a PKCE challenge matching the stored verifier when the server supports S256', function () {
     $query = mastodonAuthorizeQuery(Http::response(['code_challenge_methods_supported' => ['S256']]));
 
-    $verifier = session('mastodon_oauth_code_verifier');
+    $verifier = session('code_verifier');
     $expected = rtrim(strtr(base64_encode(hash('sha256', (string) $verifier, true)), '+/', '-_'), '=');
 
     expect($verifier)->toBeString()
@@ -115,14 +132,7 @@ it('sends the PKCE verifier when exchanging the code', function (?string $verifi
         'mastodon.example/api/v1/accounts/verify_credentials' => Http::response(['acct' => 'testuser']),
     ]);
 
-    (new MastodonOAuthService)->exchangeCode(
-        instance: 'https://mastodon.example',
-        code: 'auth-code',
-        clientId: 'fake-client-id',
-        clientSecret: 'fake-client-secret',
-        redirectUri: 'https://bloom.test/auth/mastodon/callback',
-        codeVerifier: $verifier,
-    );
+    completeMastodonSignIn(session: ['code_verifier' => $verifier]);
 
     Http::assertSent(function (Request $request) use ($verifier) {
         if ($request->url() !== 'https://mastodon.example/oauth/token') {
@@ -148,13 +158,7 @@ it('does not look up the account when the server refuses the code', function () 
         'mastodon.example/api/v1/accounts/verify_credentials' => Http::response(['acct' => 'testuser']),
     ]);
 
-    expect(fn () => (new MastodonOAuthService)->exchangeCode(
-        instance: 'https://mastodon.example',
-        code: 'expired-code',
-        clientId: 'fake-client-id',
-        clientSecret: 'fake-client-secret',
-        redirectUri: 'https://bloom.test/auth/mastodon/callback',
-    ))->toThrow(IdentityProviderException::class, 'invalid_grant');
+    expect(fn () => completeMastodonSignIn('expired-code'))->toThrow(RequestException::class);
 
     Http::assertSentCount(1);
 });
@@ -165,13 +169,16 @@ it('does not follow a redirect from the token endpoint', function () {
         '*' => Http::response(['access_token' => 'from-the-redirect', 'acct' => 'testuser']),
     ]);
 
-    expect(fn () => (new MastodonOAuthService)->exchangeCode(
-        instance: 'https://mastodon.example',
-        code: 'auth-code',
-        clientId: 'fake-client-id',
-        clientSecret: 'fake-client-secret',
-        redirectUri: 'https://bloom.test/auth/mastodon/callback',
-    ))->toThrow(UnexpectedValueException::class);
+    expect(fn () => completeMastodonSignIn())->toThrow(UnexpectedValueException::class);
 
     Http::assertSentCount(1);
+});
+
+it('refuses to finish signing in when the state does not match', function () {
+    Http::fake();
+
+    expect(fn () => completeMastodonSignIn(session: ['state' => 'something-else']))
+        ->toThrow(InvalidStateException::class);
+
+    Http::assertNothingSent();
 });

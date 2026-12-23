@@ -58,18 +58,11 @@ class MastodonController extends Controller
 
     public function callback(Request $request)
     {
-        $code = $this->authorizationCode($request, ProviderType::Mastodon);
-
         $instance = session('mastodon_instance');
-        $credentials = $this->oauth->getStoredCredentials($instance);
 
-        $result = $this->oauth->exchangeCode(
-            instance: $instance,
-            code: $code,
-            clientId: $credentials['client_id'],
-            clientSecret: $credentials['client_secret'],
-            redirectUri: route('mastodon.callback'),
-            codeVerifier: session()->pull('mastodon_oauth_code_verifier'),
+        $result = $this->finishSignIn(
+            $request,
+            fn () => $this->oauth->completeSignIn($instance, route('mastodon.callback')),
         );
 
         return $this->completeConnection($request, ProviderType::Mastodon, $instance, $result);

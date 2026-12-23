@@ -4,12 +4,14 @@ namespace App\Http\Controllers\Social\Concerns;
 
 use App\Enums\ProviderType;
 use App\Models\SocialAccount;
+use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Laravel\Socialite\Two\InvalidStateException;
 
 /**
- * The parts of an OAuth connection that don't depend on the provider: checking state on
- * the way back, then reconnecting an account, spotting a duplicate, or adding a new one.
+ * The parts of an OAuth connection that don't depend on the provider: rejecting a bad
+ * callback, then reconnecting an account, spotting a duplicate, or adding a new one.
  * Session keys and status messages are prefixed with the provider's name.
  */
 trait CompletesOAuthConnections
@@ -25,19 +27,20 @@ trait CompletesOAuthConnections
     }
 
     /**
-     * Validates the callback and returns its authorization code.
+     * Checks the callback and runs the provider's Socialite sign-in, which verifies the state.
+     *
+     * @param  Closure(): array{access_token: string, handle: string}  $signIn
+     * @return array{access_token: string, handle: string}
      */
-    protected function authorizationCode(Request $request, ProviderType $provider): string
+    protected function finishSignIn(Request $request, Closure $signIn): array
     {
         $request->validate(['code' => 'required|string', 'state' => 'required|string']);
 
-        $expectedState = session()->pull($provider->value.'_oauth_state');
-
-        if (! $expectedState || ! hash_equals($expectedState, $request->input('state'))) {
+        try {
+            return $signIn();
+        } catch (InvalidStateException) {
             abort(422, 'Invalid OAuth state.');
         }
-
-        return $request->input('code');
     }
 
     /**

@@ -50,8 +50,10 @@ Route::get('site.webmanifest', function () {
     ])->header('Content-Type', 'application/manifest+json');
 })->name('manifest.webmanifest');
 
-// Bluesky servers fetch these to check who Bloom is
-Route::get('oauth/bluesky/client-metadata.json', [BlueskyClientController::class, 'metadata'])->name('bluesky.oauth.metadata');
+// Bluesky servers fetch these to check who Bloom is. The first address is Bloom's permanent ID
+// there, so once people have connected, changing it disconnects them all. Bluesky's approval
+// screen shows only the domain when the path is exactly this.
+Route::get('oauth-client-metadata.json', [BlueskyClientController::class, 'metadata'])->name('bluesky.oauth.metadata');
 Route::get('oauth/bluesky/jwks.json', [BlueskyClientController::class, 'jwks'])->name('bluesky.oauth.jwks');
 
 Route::get('docs/{slug}', [DocsController::class, 'show'])->name('docs.show');
@@ -103,4 +105,3 @@ Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])
     ->name('logout');
 
 require __DIR__.'/settings.php';
-require __DIR__.'/bluesky-trial.php';

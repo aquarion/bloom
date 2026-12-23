@@ -39,6 +39,9 @@ We use your data only to operate Bloom. We do not sell your data, share it with 
 
 - **Matomo** — analytics hosted on stat.istic.net, configured to anonymise IP addresses. Data does not leave our infrastructure.
 - **Mastodon and Bluesky providers** — we communicate with your connected provider's API on your behalf. Credentials are stored only to maintain this connection.
+- **Gravatar** — your profile icon in Bloom comes from [Gravatar](https://gravatar.com), run by Automattic. When you are signed in, your browser requests it using a hash of your email address, so Gravatar receives that hash and your IP address. If your address has a Gravatar account, Gravatar can link the request to it. If not, we show your initials.
+- **The front page's public feed** — our front page shows recent posts from the public timeline of a Mastodon server, which is named alongside each post. Our server fetches them and keeps a temporary copy for up to seven days. We don't send that server any information about you when we do.
+- **Images in posts** — on the front page and in your feed, your browser loads avatars, photos, and link previews directly from wherever they are hosted. That includes Mastodon and Bluesky servers, favicone.com for website icons, and YouTube for video thumbnails. Those services receive your IP address and browser details, as they would if you visited them.
 
 ## 5. Data retention
 

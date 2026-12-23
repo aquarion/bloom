@@ -87,10 +87,11 @@ it('connects, reads, refreshes and disconnects an account', function () {
     expect(session('result'))->toStartWith('Connected alice.example');
 
     $this->post("{$trial}/did:plc:alice/check")->assertRedirect($trial);
-    // The fake server has no popular feeds, so these two fall back to a known one.
+    // The fake server knows no feeds or feed authors, so this shows only what was tried.
     expect(session('result'))->toContain('app.bsky.feed.getTimeline: 200 OK')
-        ->toContain('app.bsky.feed.getFeedGenerator:')
-        ->toContain('app.bsky.feed.getFeed:');
+        ->toContain('Discover (listed no popular feeds)')
+        ->toContain('Blacksky photos')
+        ->and(substr_count(session('result'), 'app.bsky.feed.getFeed:'))->toBe(1);
 
     $this->post("{$trial}/did:plc:alice/refresh")->assertRedirect($trial);
     expect(session('result'))->toStartWith('Refreshed alice.example')

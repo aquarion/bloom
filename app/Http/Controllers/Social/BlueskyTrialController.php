@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Social;
 use App\Http\Controllers\Controller;
 use App\Services\Bluesky\BlueskyOAuth;
 use App\Services\Bluesky\TrialSessionStore;
+use App\Socialite\Bluesky\AccountResolver;
 use App\Socialite\Bluesky\BlueskyException;
 use Closure;
 use Illuminate\Contracts\Cache\LockTimeoutException;
@@ -22,6 +23,9 @@ class BlueskyTrialController extends Controller
 {
     /** Bluesky's own Discover feed. */
     private const DISCOVER_FEED = 'at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.generator/whats-hot';
+
+    /** Runs the blacksky-photos feed. */
+    private const BLACKSKY_FEED_AUTHOR = 'rude1.blacksky.team';
 
     public function __construct(private BlueskyOAuth $oauth) {}
 
@@ -71,19 +75,29 @@ class BlueskyTrialController extends Controller
             $post = $read('app.bsky.feed.getTimeline', ['limit' => 5])->json('feed.0.post.uri');
             $feed = $read('app.bsky.unspecced.getPopularFeedGenerators', ['limit' => 1])->json('feeds.0.uri');
 
-            if (! $feed) {
-                $lines[] = '(It listed no popular feeds, so the feed reads below use Discover.)';
-                $feed = self::DISCOVER_FEED;
-            }
-
             $read('app.bsky.actor.getProfiles', ['actors' => [$did]]);
 
             if ($post) {
                 $read('app.bsky.feed.getPostThread', ['uri' => $post]);
             }
 
-            $read('app.bsky.feed.getFeedGenerator', ['feed' => $feed]);
-            $read('app.bsky.feed.getFeed', ['feed' => $feed, 'limit' => 5]);
+            $readFeed = function (string $name, string $uri) use ($read, &$lines): void {
+                $lines[] = "\n{$name}";
+                $read('app.bsky.feed.getFeedGenerator', ['feed' => $uri]);
+                $posts = $read('app.bsky.feed.getFeed', ['feed' => $uri, 'limit' => 5])->json('feed');
+                $lines[] = count($posts ?? []).' posts';
+            };
+
+            $feed
+                ? $readFeed('First popular feed', $feed)
+                : $readFeed('Discover (listed no popular feeds)', self::DISCOVER_FEED);
+
+            try {
+                $author = app(AccountResolver::class)->resolve(self::BLACKSKY_FEED_AUTHOR)->did;
+                $readFeed('Blacksky photos', "at://{$author}/app.bsky.feed.generator/blacksky-photos");
+            } catch (BlueskyException $exception) {
+                $lines[] = "\nBlacksky photos\nCould not look up its author: {$exception->getMessage()}";
+            }
 
             return implode("\n", $lines);
         });

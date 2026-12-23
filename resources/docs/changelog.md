@@ -1,9 +1,20 @@
 ---
 title: Changelog
-last_updated: "2026-08-18"
+last_updated: "2026-12-23"
 ---
 
 Notable changes to the Bloom application, newest first.
+
+## 2026-12-23 — Milestone 1.18
+
+- **New front page feed** — the front page now plays public posts written on kind.social, a moderated Mastodon server, instead of posts from anywhere on the fediverse. It only features people who have turned on discovery in their Mastodon settings, leaves out bots, and says which server the posts come from.
+- **Link previews for Bloom** — sharing a link to Bloom on social media or in a chat now shows a title, description and image instead of a bare URL.
+- **Clearer privacy policy** — the Privacy Policy now explains what happens to inactive accounts, and lists more of the outside services Bloom relies on. See Legal Changes for the details.
+- **Fixed** — only signing in or adding a passkey counted as activity, so an account in daily use could be warned and then archived as inactive. Any use of Bloom while signed in now counts.
+- **Fixed** — refreshing Connected accounts, or returning to it after approving Bloom on Mastodon, could show an error page.
+- **Fixed** — an account could still drop out of your feed if Mastodon or Bluesky was briefly unavailable or slow to respond. Bloom now waits a moment and tries again, and your other accounts carry on in the meantime.
+- **Fixed** — posts on the front page could slide underneath the Sign up and Log in buttons, and posts with images stayed on screen for twice as long as they should.
+- **Fixed** — some automated posts showed raw HTML such as `<p>` tags in their text.
 
 ## 2026-08-18 — Milestone 1.15
 

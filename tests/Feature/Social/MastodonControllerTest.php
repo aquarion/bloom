@@ -436,6 +436,7 @@ it('rejects a callback whose state does not match', function (array $session) {
 })->with([
     'different state' => [['state' => 'expected']],
     'no state stored' => [[]],
+    'expired session' => [['mastodon_instance' => null]],
 ]);
 
 it('passes the stored PKCE verifier to the server once', function () {

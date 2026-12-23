@@ -62,7 +62,12 @@ class MastodonController extends Controller
 
         $result = $this->finishSignIn(
             $request,
-            fn () => $this->oauth->completeSignIn($instance, route('mastodon.callback')),
+            function () use ($instance): array {
+                // Nothing is stored when the session has expired or the URL was opened directly
+                abort_unless(is_string($instance), 422, 'Invalid OAuth state.');
+
+                return $this->oauth->completeSignIn($instance, route('mastodon.callback'));
+            },
         );
 
         return $this->completeConnection($request, ProviderType::Mastodon, $instance, $result);

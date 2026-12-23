@@ -2,6 +2,8 @@
 
 namespace App\Socialite\Bluesky;
 
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
 
 /**
@@ -68,26 +70,42 @@ final readonly class BlueskyClient
     }
 
     /**
-     * End the session on the server, if it supports that, and forget it.
+     * Forget the session, and end it on the server too if possible. Someone disconnecting an
+     * account shouldn't be stopped by its server being down, so failures are only reported.
+     *
+     * @return bool Whether the server ended the session.
      */
-    public function revoke(): void
+    public function revoke(): bool
     {
-        $this->store->withLock(function (): void {
+        return $this->store->withLock(function (): bool {
             $session = $this->session();
 
             try {
-                $endpoint = $this->resolver->authorizationServer($session->issuer)->revocationEndpoint;
+                return $this->revokeOnServer($session);
+            } catch (BlueskyException|RequestException|ConnectionException $exception) {
+                report($exception);
 
-                if ($endpoint !== null) {
-                    DpopTransport::post(SigningKey::fromPem($session->key), $endpoint, fn (): array => [
-                        'token' => $session->refreshToken,
-                        ...$this->config->authentication($session->issuer),
-                    ])->throw();
-                }
+                return false;
             } finally {
                 $this->store->forget();
             }
         });
+    }
+
+    private function revokeOnServer(BlueskySession $session): bool
+    {
+        $endpoint = $this->resolver->authorizationServer($session->issuer)->revocationEndpoint;
+
+        if ($endpoint === null) {
+            return false;
+        }
+
+        DpopTransport::post(SigningKey::fromPem($session->key), $endpoint, fn (): array => [
+            'token' => $session->refreshToken,
+            ...$this->config->authentication($session->issuer),
+        ])->throw();
+
+        return true;
     }
 
     private function session(): BlueskySession
@@ -100,6 +118,8 @@ final readonly class BlueskyClient
      */
     private function send(BlueskySession $session, string $method, array $query): Response
     {
+        $this->resolver->assertSafe($session->pds);
+
         return DpopTransport::get(
             SigningKey::fromPem($session->key),
             "{$session->pds}/xrpc/{$method}",

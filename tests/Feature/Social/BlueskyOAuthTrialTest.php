@@ -2,10 +2,12 @@
 
 use App\Contracts\HostResolver;
 use App\Models\User;
+use App\Services\Bluesky\BlueskyOAuth;
 use App\Services\Bluesky\TrialSessionStore;
 use App\Socialite\Bluesky\AccountResolver;
 use App\Socialite\Bluesky\BlueskySession;
 use App\Socialite\Bluesky\SigningKey;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Tests\Support\FakeAtproto;
 use Tests\Support\FakeHostResolver;
 
@@ -94,4 +96,13 @@ it('connects, reads, refreshes and disconnects an account', function () {
     $this->delete("{$trial}/did:plc:alice")->assertRedirect($trial);
     expect($this->server->revoked)->toBeTrue()
         ->and(TrialSessionStore::didsFor($this->user->id))->toBe([]);
+});
+
+it('says so when another request is already refreshing', function () {
+    $this->mock(BlueskyOAuth::class)->shouldReceive('client')->andThrow(new LockTimeoutException);
+
+    $this->actingAs($this->user)->post('/auth/bluesky/trial/did:plc:alice/refresh')
+        ->assertRedirect(route('bluesky.trial.index'));
+
+    expect(session('result'))->toStartWith('Failed: LockTimeoutException');
 });

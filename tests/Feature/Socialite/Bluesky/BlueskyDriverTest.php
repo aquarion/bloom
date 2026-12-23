@@ -9,6 +9,7 @@ use App\Socialite\Bluesky\ClientConfig;
 use App\Socialite\Bluesky\SessionRevokedException;
 use App\Socialite\Bluesky\SigningKey;
 use Illuminate\Http\Client\RequestException;
+use Illuminate\Support\Facades\Exceptions;
 use Laravel\Socialite\Two\InvalidStateException;
 use Tests\Support\ArraySessionStore;
 use Tests\Support\FakeAtproto;
@@ -230,10 +231,35 @@ it('does not treat a server error as a revoked session', function () {
 it('revokes the session on disconnect', function () {
     $store = new ArraySessionStore(($this->signIn)());
 
-    (new BlueskyClient($this->config, $this->resolver, $store))->revoke();
+    $endedOnServer = (new BlueskyClient($this->config, $this->resolver, $store))->revoke();
 
-    expect($this->server->revoked)->toBeTrue()
+    expect($endedOnServer)->toBeTrue()
+        ->and($this->server->revoked)->toBeTrue()
         ->and($store->session)->toBeNull();
+});
+
+it('still disconnects when the server cannot revoke the session', function () {
+    Exceptions::fake();
+    $store = new ArraySessionStore(($this->signIn)());
+    $this->server->revocationStatus = 503;
+
+    $endedOnServer = (new BlueskyClient($this->config, $this->resolver, $store))->revoke();
+
+    expect($endedOnServer)->toBeFalse()
+        ->and($store->session)->toBeNull();
+    Exceptions::assertReported(RequestException::class);
+});
+
+it('checks the account\'s server again before each read', function () {
+    $store = new ArraySessionStore(($this->signIn)());
+    $resolver = new AccountResolver(
+        fn (string $url) => $url === 'https://pds.example' ? throw new BlueskyException('Refused') : null,
+    );
+    $this->server->requested = [];
+
+    expect(fn () => (new BlueskyClient($this->config, $resolver, $store))->get('app.bsky.feed.getTimeline'))
+        ->toThrow(BlueskyException::class, 'Refused');
+    expect($this->server->requested)->toBe([]);
 });
 
 it('restores a session from its stored form', function () {

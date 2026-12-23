@@ -69,7 +69,7 @@ final readonly class AccountResolver
                 throw new BlueskyException("The authorization server has no {$name}.");
             }
 
-            ($this->assertSafeUrl)($this->origin($url));
+            $this->assertSafe($url);
 
             return $url;
         };
@@ -81,6 +81,14 @@ final readonly class AccountResolver
             $endpoint('pushed_authorization_request_endpoint'),
             isset($metadata['revocation_endpoint']) ? $endpoint('revocation_endpoint') : null,
         );
+    }
+
+    /**
+     * Check a stored address again before using it, because its DNS may have changed since.
+     */
+    public function assertSafe(string $url): void
+    {
+        ($this->assertSafeUrl)($this->origin($url));
     }
 
     private function didForHandle(string $handle): string
@@ -169,7 +177,7 @@ final readonly class AccountResolver
 
     private function fetch(string $url): Response
     {
-        ($this->assertSafeUrl)($this->origin($url));
+        $this->assertSafe($url);
 
         try {
             $response = Http::timeout(self::TIMEOUT)->withoutRedirecting()->get($url);

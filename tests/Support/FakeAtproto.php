@@ -38,6 +38,9 @@ class FakeAtproto
     /** Makes the token endpoint answer with this status and no OAuth error. */
     public ?int $tokenStatus = null;
 
+    /** Makes the revocation endpoint answer with this status. */
+    public ?int $revocationStatus = null;
+
     public bool $revoked = false;
 
     public int $refreshes = 0;
@@ -207,6 +210,10 @@ class FakeAtproto
      */
     private function revoke(array $body): PromiseInterface
     {
+        if ($this->revocationStatus !== null) {
+            return $this->reply([], $this->revocationStatus);
+        }
+
         $this->revoked = isset($this->refreshTokens[$body['token']]);
 
         return $this->reply([]);

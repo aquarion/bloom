@@ -7,6 +7,7 @@ use App\Services\Bluesky\BlueskyOAuth;
 use App\Services\Bluesky\TrialSessionStore;
 use App\Socialite\Bluesky\BlueskyException;
 use Closure;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
@@ -93,9 +94,9 @@ class BlueskyTrialController extends Controller
     public function disconnect(Request $request, string $did): RedirectResponse
     {
         return $this->report(function () use ($request, $did): string {
-            $this->oauth->client($this->store($request, $did))->revoke();
-
-            return 'Disconnected, and ended the session on the server if it supports that.';
+            return $this->oauth->client($this->store($request, $did))->revoke()
+                ? 'Disconnected, and ended the session on the server.'
+                : 'Disconnected here, but the server did not end the session.';
         });
     }
 
@@ -106,7 +107,7 @@ class BlueskyTrialController extends Controller
     {
         try {
             $result = $action();
-        } catch (BlueskyException|InvalidStateException|RequestException|ConnectionException $exception) {
+        } catch (BlueskyException|InvalidStateException|RequestException|ConnectionException|LockTimeoutException $exception) {
             report($exception);
             $result = 'Failed: '.class_basename($exception).' '.$exception->getMessage();
         }

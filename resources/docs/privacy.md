@@ -57,13 +57,13 @@ If you don't sign in for 90 days, we archive your account. We aim to email you a
 When we archive an account, we delete the account itself, including your email address, your feed preferences, and the OAuth tokens for your social accounts. We keep:
 
 - **Your name**, your old account number, and the date the account was archived.
-- **A one-way hash of your email address**, in place of the address itself. We can't read your address from it, but we can check whether an address you give us matches.
+- **A hash of your email address**, in place of the address itself. The address isn't stored in readable form, but anyone with the hash who already knows or guesses your address could check that it matches. We use it to recognise your address when you ask for your account back.
 - **Your passkey credentials** — the public key, credential ID, usage counter, supported connection types, and the name you gave each passkey — so you can still prove the account is yours.
 - **Your list of connected accounts** — the provider, type of feed, instance URL, and handle.
 
 We keep this archive until you restore or delete the account. There is currently no automatic expiry date.
 
-To do either, sign in with your old passkey, or ask for a recovery email at the address you used. Restoring creates a new account from the archive, and you will need to reconnect your social accounts. Deleting erases the archive permanently. You can also email [hello@istic.net](mailto:hello@istic.net) and ask us to delete it.
+To do either, sign in with your old passkey, or ask for a recovery email at the address you used. Restoring creates a new account from the archive, and you will need to reconnect your social accounts. Only the passkey you sign in with is carried over. If you use a recovery email instead, none are, so you will need to add a new one. The rest of the archive is then deleted. Deleting erases the archive permanently. You can also email [hello@istic.net](mailto:hello@istic.net) and ask us to delete it.
 
 If you sign up again with the same email address instead of restoring, the old archive is not removed, and deleting the new account does not delete it. Email us if you want it erased.
 

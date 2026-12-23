@@ -23,15 +23,18 @@ class TombstoneInactiveAccounts extends Command
         $cutoff = now()->subDays(config('inactivity.tombstone_after_days'));
         $failures = 0;
         $tombstoned = 0;
+        $skipped = 0;
 
         User::query()
             ->whereNotNull('last_active_at')
             ->where('last_active_at', '<=', $cutoff)
             ->with(['passkeys', 'socialAccounts'])
-            ->eachById(function (User $user) use ($cutoff, &$failures, &$tombstoned) {
+            ->eachById(function (User $user) use ($cutoff, &$failures, &$tombstoned, &$skipped) {
                 try {
                     if ($this->tombstone($user, $cutoff)) {
                         $tombstoned++;
+                    } else {
+                        $skipped++;
                     }
                 } catch (Throwable $e) {
                     $failures++;
@@ -44,6 +47,10 @@ class TombstoneInactiveAccounts extends Command
 
         $this->info("Tombstoned {$tombstoned} account(s), {$failures} failure(s).");
 
+        if ($skipped > 0) {
+            $this->info("Skipped {$skipped} account(s) that were used or deleted during the run.");
+        }
+
         if ($failures > 0) {
             $this->error("{$failures} account(s) failed to tombstone. Check logs for details.");
 
@@ -54,8 +61,8 @@ class TombstoneInactiveAccounts extends Command
     }
 
     /**
-     * Returns false, leaving the account alone, if the user came back after
-     * being selected for archiving.
+     * Returns false, leaving the account alone, if the user came back or deleted
+     * their account after being selected for archiving.
      */
     private function tombstone(User $user, CarbonInterface $cutoff): bool
     {

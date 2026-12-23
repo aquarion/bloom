@@ -3,6 +3,8 @@
 use App\Models\Passkey;
 use App\Models\Tombstone;
 use App\Models\User;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Exceptions;
 
 beforeEach(function () {
     $this->freezeSecond();
@@ -58,4 +60,19 @@ test('guests can browse without any activity being recorded', function () {
     $this->withoutVite()->get(route('login'))->assertOk();
 
     expect($user->fresh()->last_active_at)->toBeNull();
+});
+
+test('a failure to record activity is reported without breaking the page', function () {
+    Exceptions::fake();
+    $user = User::factory()->create(['last_active_at' => null]);
+
+    User::updating(function (): void {
+        throw new QueryException('testing', 'update users', [], new RuntimeException('simulated write failure'));
+    });
+
+    $this->actingAs($user)->get(route('home'))->assertRedirect(route('feed'));
+
+    Exceptions::assertReported(QueryException::class);
+
+    User::flushEventListeners();
 });

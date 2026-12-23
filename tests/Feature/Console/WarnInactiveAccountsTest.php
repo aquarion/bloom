@@ -2,6 +2,8 @@
 
 use App\Mail\InactivityWarning;
 use App\Models\User;
+use Illuminate\Mail\Events\MessageSending;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
@@ -129,4 +131,34 @@ test('a mail failure for one user is logged but does not stop remaining users fr
     Log::shouldHaveReceived('error')
         ->with('Failed to send inactivity warning email', Mockery::on(fn ($context) => $context['user_id'] === $failingUser->id))
         ->once();
+});
+
+test('does not warn a user who comes back after the run has selected them', function () {
+    $first = User::factory()->create(['last_active_at' => now()->subDays(85)]);
+    $returning = User::factory()->create(['last_active_at' => now()->subDays(85)]);
+    $recipients = [];
+
+    // Both users are loaded together, so warning the first is a chance for the
+    // second to become active before the command reaches them.
+    Event::listen(function (MessageSending $event) use ($returning, &$recipients): void {
+        $recipients[] = $event->message->getTo()[0]->getAddress();
+        User::whereKey($returning->id)->update(['last_active_at' => now()]);
+    });
+
+    $this->artisan('accounts:warn-inactive')->assertSuccessful();
+
+    expect($recipients)->toBe([$first->email]);
+    expect($returning->fresh()->inactivity_warning_sent_at)->toBeNull();
+});
+
+test('does not mark a user as warned if they come back while the email is sending', function () {
+    $user = User::factory()->create(['last_active_at' => now()->subDays(85)]);
+
+    Event::listen(function (MessageSending $event) use ($user): void {
+        User::whereKey($user->id)->update(['last_active_at' => now()]);
+    });
+
+    $this->artisan('accounts:warn-inactive')->assertSuccessful();
+
+    expect($user->fresh()->inactivity_warning_sent_at)->toBeNull();
 });

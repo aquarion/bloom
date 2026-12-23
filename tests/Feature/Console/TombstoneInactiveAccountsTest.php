@@ -224,11 +224,30 @@ test('does not archive a user who comes back after the run has selected them', f
 
     $this->artisan('accounts:tombstone-inactive')
         ->expectsOutputToContain('Tombstoned 1 account(s), 0 failure(s).')
+        ->expectsOutputToContain('Skipped 1 account(s)')
         ->assertSuccessful();
 
     expect(User::find($first->id))->toBeNull();
     expect(User::find($returning->id))->not->toBeNull();
     expect(Tombstone::count())->toBe(1);
+    Mail::assertSentCount(1);
+
+    Tombstone::flushEventListeners();
+});
+
+test('does not archive a user who deletes their account after the run has selected them', function () {
+    Mail::fake();
+
+    User::factory()->create(['last_active_at' => now()->subDays(95)]);
+    $deleted = User::factory()->create(['last_active_at' => now()->subDays(95)]);
+
+    Tombstone::created(fn () => User::whereKey($deleted->id)->delete());
+
+    $this->artisan('accounts:tombstone-inactive')
+        ->expectsOutputToContain('Tombstoned 1 account(s), 0 failure(s).')
+        ->assertSuccessful();
+
+    expect(Tombstone::where('original_user_id', $deleted->id)->exists())->toBeFalse();
     Mail::assertSentCount(1);
 
     Tombstone::flushEventListeners();

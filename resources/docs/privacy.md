@@ -12,7 +12,7 @@ When you create an account, we collect:
 - **Name and email address** — to identify your account and send emails about it, such as passkey recovery and inactivity warnings.
 - **Passkey credentials** — a cryptographic public key, credential ID, and usage counter enabling passwordless sign-in. Your private key never leaves your device.
 - **Session data** — IP address, browser user agent, and activity timestamps to maintain your login session.
-- **Account activity** — when you last used Bloom while signed in, recorded at most once an hour, and whether we have sent you an inactivity warning, so we can archive accounts that are no longer used.
+- **Account activity** — when you last used Bloom, recorded when you sign in or add a passkey and at most once an hour while you use Bloom, and whether we have sent you an inactivity warning, so we can archive accounts that are no longer used.
 - **Social account credentials** — your Mastodon handle and instance URL, or your Bluesky handle, and OAuth tokens used to fetch your home feed.
 
 We also collect:
@@ -45,9 +45,9 @@ We use your data only to operate Bloom. We do not sell your data, share it with 
 
 ## 5. Data retention
 
-- Account data (name, email, passkeys) is held until you delete your account, or until it is archived for inactivity.
+- Account data (name, email, passkeys) is held until you delete your account, or until it is archived for inactivity. See "Inactive accounts" below for what we keep then.
 - Session data is cleared on logout or after two weeks of inactivity.
-- Social account credentials are deleted when you disconnect an account, delete your Bloom account, or your account is archived.
+- OAuth tokens for your social accounts are deleted when you disconnect an account, delete your Bloom account, or your account is archived. Handles and instance URLs are deleted when you disconnect an account or delete your Bloom account, but are kept if your account is archived.
 - Analytics data is retained for 13 months, then automatically deleted.
 
 ### Inactive accounts
@@ -63,7 +63,7 @@ When we archive an account, we delete the account itself, including your email a
 
 We keep this archive until you restore or delete the account. There is currently no automatic expiry date.
 
-To do either, sign in with your old passkey, or ask for a recovery email at the address you used. Restoring creates a new account from the archive, and you will need to reconnect your social accounts. Only the passkey you sign in with is carried over. If you use a recovery email instead, none are, so you will need to add a new one. The rest of the archive is then deleted. Deleting erases the archive permanently. You can also email [hello@istic.net](mailto:hello@istic.net) and ask us to delete it.
+To do either, sign in with your old passkey, or ask for a recovery email at the address you used. To restore an account you also need to confirm the email address it used. Restoring creates a new account from the archive, and you will need to reconnect your social accounts. Only the passkey you sign in with is carried over. If you use a recovery email instead, none are, so you will need to add a new one. The rest of the archive is then deleted. Deleting erases the archive permanently. You can also email [hello@istic.net](mailto:hello@istic.net) and ask us to delete it.
 
 If you sign up again with the same email address instead of restoring, the old archive is not removed, and deleting the new account does not delete it. Email us if you want it erased.
 

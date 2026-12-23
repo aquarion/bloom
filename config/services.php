@@ -35,6 +35,11 @@ return [
         ],
     ],
 
+    'bluesky' => [
+        // From `php artisan bluesky:oauth-key`. Replacing it signs everyone out of Bluesky.
+        'oauth_private_key' => env('BLUESKY_OAUTH_PRIVATE_KEY'),
+    ],
+
     'matomo' => [
         'url' => env('MATOMO_URL'),
         'auth_token' => env('MATOMO_AUTH_TOKEN'),

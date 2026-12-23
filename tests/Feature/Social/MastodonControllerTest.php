@@ -434,3 +434,42 @@ it('returns 403 when mastodon reauth target is not a mastodon account', function
 
     $response->assertForbidden();
 });
+
+it('rejects a callback whose state does not match', function (array $session) {
+    $user = User::factory()->withPasskey()->create();
+    Http::fake();
+
+    $this->actingAs($user)
+        ->withSession(['mastodon_instance' => 'https://fosstodon.org', ...$session])
+        ->get('/auth/mastodon/callback?code=authcode&state=forged')
+        ->assertStatus(422);
+
+    Http::assertNothingSent();
+    $this->assertDatabaseCount('social_accounts', 0);
+})->with([
+    'different state' => [['mastodon_oauth_state' => 'expected']],
+    'no state stored' => [[]],
+]);
+
+it('passes the stored PKCE verifier to the server once', function () {
+    $user = User::factory()->withPasskey()->create();
+    Http::fake([
+        'fosstodon.org/oauth/token' => Http::response(['access_token' => 'tok']),
+        'fosstodon.org/api/v1/accounts/verify_credentials' => Http::response(['acct' => 'testuser']),
+    ]);
+
+    $this->actingAs($user)
+        ->withSession([
+            'mastodon_instance' => 'https://fosstodon.org',
+            'mastodon_oauth_state' => 'state',
+            'mastodon_oauth_code_verifier' => 'the-verifier',
+            'mastodon_client_id_https://fosstodon.org' => 'cid',
+            'mastodon_client_secret_https://fosstodon.org' => 'csecret',
+        ])
+        ->get('/auth/mastodon/callback?code=authcode&state=state')
+        ->assertSessionHas('status', 'mastodon-connected')
+        ->assertSessionMissing('mastodon_oauth_code_verifier');
+
+    Http::assertSent(fn ($request) => str_ends_with($request->url(), '/oauth/token')
+        && str_contains($request->body(), 'code_verifier=the-verifier'));
+});

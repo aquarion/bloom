@@ -30,10 +30,11 @@ return [
 
     // Mastodon instance whose public timeline plays on the welcome page. It has to allow
     // signed-out timeline access. Ask its admins before pointing this at a new one.
-    'welcome_instance' => env('FEED_WELCOME_INSTANCE', 'fosstodon.org'),
+    'welcome_instance' => env('FEED_WELCOME_INSTANCE', 'kind.social'),
 
-    // Play only posts written on that instance, leaving out ones it received from others.
-    'welcome_local_only' => env('FEED_WELCOME_LOCAL_ONLY', false),
+    // Play only posts written on that instance, leaving out ones it received from others, so
+    // that everything shown falls under its own moderation policy.
+    'welcome_local_only' => env('FEED_WELCOME_LOCAL_ONLY', true),
 
     // When enabled, intercepts Mastodon/Bluesky API calls with fixture data (see
     // App\Services\Feed\FeedDemoFixtures) so the feed can be previewed locally without a

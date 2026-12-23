@@ -112,6 +112,26 @@ describe('Welcome', () => {
         expect(screen.queryByText('Sign up')).not.toBeInTheDocument();
     });
 
+    it('says which server the posts come from, and that the views are not its own', () => {
+        render(
+            <Welcome
+                initialPosts={[{ ...makePost('1'), feed_name: 'some.example' }]}
+            />,
+        );
+
+        expect(
+            screen.getByText(
+                'Public posts from some.example. Views are the authors’ own, not necessarily Bloom’s or some.example’s.',
+            ),
+        ).toBeInTheDocument();
+    });
+
+    it('does not credit a server when a post has none', () => {
+        render(<Welcome initialPosts={[makePost('1')]} />);
+
+        expect(screen.queryByText(/Public posts from/)).not.toBeInTheDocument();
+    });
+
     it('moves on as soon as an image post reports its images are done', () => {
         const imagePost: Post = {
             ...makePost('photo'),

@@ -146,7 +146,7 @@ function WelcomeView({
                     and captions capped so a photo, its caption and a link card fit in what's left. */}
                 <div
                     ref={contentRef}
-                    className="absolute inset-x-0 top-52 bottom-24 z-10 [--post-image-max-height:max(10rem,calc(100vh-32rem))] **:data-[slot=post-caption]:line-clamp-3"
+                    className="absolute inset-x-0 top-52 bottom-34 z-10 [--post-image-max-height:max(10rem,calc(100vh-34.5rem))] **:data-[slot=post-caption]:line-clamp-3 sm:bottom-30"
                 >
                     {/* Keyed so an image post doesn't inherit the previous one's carousel position.
                         Image posts time themselves (one turn per image) and advance directly. */}
@@ -212,12 +212,20 @@ function WelcomeView({
                     <div className="flex-1" />
 
                     {/* Bottom: attribution + source badge */}
-                    <div className="pointer-events-auto flex items-center gap-2 px-4 pt-2 pb-6">
+                    <div className="pointer-events-auto flex items-center gap-2 px-4 pt-2 pb-4">
                         <Attribution post={current} />
                         <div className="ml-auto shrink-0">
                             <SourceBadge post={current} />
                         </div>
                     </div>
+
+                    {current.feed_name && (
+                        <p className="px-4 pb-2 text-center text-xs text-balance text-white/70">
+                            Public posts from {current.feed_name}. Views are the
+                            authors’ own, not necessarily Bloom’s or{' '}
+                            {current.feed_name}’s.
+                        </p>
+                    )}
 
                     <div className="pointer-events-auto flex justify-center gap-4 pb-2 text-xs text-white/40">
                         <Link

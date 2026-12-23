@@ -70,7 +70,7 @@ class WelcomeController extends Controller
 
     private function instance(): string
     {
-        return config('feed.welcome_instance', 'fosstodon.org');
+        return config('feed.welcome_instance', 'kind.social');
     }
 
     /**
@@ -123,15 +123,15 @@ class WelcomeController extends Controller
     private function fallbackPosts(): array
     {
         $now = now()->toIso8601String();
-        $instance = $this->instance();
 
+        // No feed_name: these are made up, so they mustn't be credited to a real instance.
         return [
             [
                 'id' => 'welcome_1',
                 'source' => 'mastodon',
                 'source_handle' => '',
                 'feed_type' => 'public_mastodon',
-                'feed_name' => $instance,
+                'feed_name' => null,
                 'author_name' => 'example_user',
                 'author_handle' => '@example_user@example.social',
                 'author_avatar' => '',
@@ -157,7 +157,7 @@ class WelcomeController extends Controller
                 'source' => 'mastodon',
                 'source_handle' => '',
                 'feed_type' => 'public_mastodon',
-                'feed_name' => $instance,
+                'feed_name' => null,
                 'author_name' => 'example_user2',
                 'author_handle' => '@example_user2@example.social',
                 'author_avatar' => '',

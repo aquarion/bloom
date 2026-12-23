@@ -162,7 +162,11 @@ it('falls back to hardcoded posts when cache is empty and fetch fails', function
     ]);
 
     $this->withoutVite()->get('/')->assertInertia(
-        fn ($page) => $page->component('welcome', false)->has('initialPosts')
+        fn ($page) => $page->component('welcome', false)
+            ->has('initialPosts', 3)
+            // Made-up posts mustn't be credited to a real instance.
+            ->where('initialPosts.0.feed_name', null)
+            ->where('initialPosts.1.feed_name', null)
     );
 
     expect(Cache::get('welcome.posts.data:'.config('feed.welcome_instance')))->toBeNull();

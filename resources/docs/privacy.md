@@ -1,6 +1,6 @@
 ---
 title: Privacy Policy
-last_updated: "2026-07-05"
+last_updated: "2026-12-23"
 ---
 
 Bloom is operated by **[Istic Networks Ltd.](https://istic.co)**, registered in England and Wales. Contact: [hello@istic.net](mailto:hello@istic.net) · [istic.co](https://istic.co).
@@ -9,9 +9,10 @@ Bloom is operated by **[Istic Networks Ltd.](https://istic.co)**, registered in 
 
 When you create an account, we collect:
 
-- **Name and email address** — to identify your account and send passkey recovery emails.
+- **Name and email address** — to identify your account and send emails about it, such as passkey recovery and inactivity warnings.
 - **Passkey credentials** — a cryptographic public key, credential ID, and usage counter enabling passwordless sign-in. Your private key never leaves your device.
 - **Session data** — IP address, browser user agent, and activity timestamps to maintain your login session.
+- **Sign-in activity** — when you last signed in, and whether we have sent you an inactivity warning, so we can archive accounts that are no longer used.
 - **Social account credentials** — your Mastodon handle and instance URL, or your Bluesky handle, and OAuth tokens used to fetch your home feed.
 
 We also collect:
@@ -26,6 +27,8 @@ We also collect:
 | Passkey credentials | Authentication | Contract (UK GDPR Art. 6(1)(b)) |
 | Session data | Maintaining your login session | Contract (UK GDPR Art. 6(1)(b)) |
 | Social credentials and tokens | Fetching your social feed | Contract (UK GDPR Art. 6(1)(b)) |
+| Sign-in activity | Warning about and archiving inactive accounts | Legitimate interests (UK GDPR Art. 6(1)(f)) |
+| Archived account data (see section 5) | Letting you restore or delete an archived account | Legitimate interests (UK GDPR Art. 6(1)(f)) |
 | Analytics | Product improvement | Legitimate interests (UK GDPR Art. 6(1)(f)) |
 
 ## 3. How we use your data
@@ -39,10 +42,27 @@ We use your data only to operate Bloom. We do not sell your data, share it with 
 
 ## 5. Data retention
 
-- Account data (name, email, passkeys) is held while your account is active.
+- Account data (name, email, passkeys) is held until you delete your account, or until it is archived for inactivity.
 - Session data is cleared on logout or after two weeks of inactivity.
-- Social account credentials are deleted when you disconnect an account.
+- Social account credentials are deleted when you disconnect an account, delete your Bloom account, or your account is archived.
 - Analytics data is retained for 13 months, then automatically deleted.
+
+### Inactive accounts
+
+If you don't sign in for 90 days, we archive your account. We aim to email you a warning after 83 days, and we email you again once the account is archived. The 90 days run from the last time you signed in with a passkey or added one, so using Bloom while already signed in doesn't restart them. Accounts that haven't been signed in to since we introduced archiving in July 2026 are not archived automatically.
+
+When we archive an account, we delete the account itself, including your email address, your feed preferences, and the OAuth tokens for your social accounts. We keep:
+
+- **Your name**, your old account number, and the date the account was archived.
+- **A one-way hash of your email address**, in place of the address itself. We can't read your address from it, but we can check whether an address you give us matches.
+- **Your passkey credentials** — the public key, credential ID, usage counter, supported connection types, and the name you gave each passkey — so you can still prove the account is yours.
+- **Your list of connected accounts** — the provider, type of feed, instance URL, and handle.
+
+We keep this archive until you restore or delete the account. There is currently no automatic expiry date.
+
+To do either, sign in with your old passkey, or ask for a recovery email at the address you used. Restoring creates a new account from the archive, and you will need to reconnect your social accounts. Deleting erases the archive permanently. You can also email [hello@istic.net](mailto:hello@istic.net) and ask us to delete it.
+
+If you sign up again with the same email address instead of restoring, the old archive is not removed, and deleting the new account does not delete it. Email us if you want it erased.
 
 ## 6. Your rights
 

@@ -20,6 +20,9 @@ use Laravel\Socialite\Two\InvalidStateException;
  */
 class BlueskyTrialController extends Controller
 {
+    /** Bluesky's own Discover feed. */
+    private const DISCOVER_FEED = 'at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.generator/whats-hot';
+
     public function __construct(private BlueskyOAuth $oauth) {}
 
     public function index(Request $request): View
@@ -67,16 +70,20 @@ class BlueskyTrialController extends Controller
 
             $post = $read('app.bsky.feed.getTimeline', ['limit' => 5])->json('feed.0.post.uri');
             $feed = $read('app.bsky.unspecced.getPopularFeedGenerators', ['limit' => 1])->json('feeds.0.uri');
+
+            if (! $feed) {
+                $lines[] = '(It listed no popular feeds, so the feed reads below use Discover.)';
+                $feed = self::DISCOVER_FEED;
+            }
+
             $read('app.bsky.actor.getProfiles', ['actors' => [$did]]);
 
             if ($post) {
                 $read('app.bsky.feed.getPostThread', ['uri' => $post]);
             }
 
-            if ($feed) {
-                $read('app.bsky.feed.getFeedGenerator', ['feed' => $feed]);
-                $read('app.bsky.feed.getFeed', ['feed' => $feed, 'limit' => 5]);
-            }
+            $read('app.bsky.feed.getFeedGenerator', ['feed' => $feed]);
+            $read('app.bsky.feed.getFeed', ['feed' => $feed, 'limit' => 5]);
 
             return implode("\n", $lines);
         });

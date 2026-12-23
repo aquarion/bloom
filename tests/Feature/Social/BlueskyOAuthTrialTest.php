@@ -87,7 +87,10 @@ it('connects, reads, refreshes and disconnects an account', function () {
     expect(session('result'))->toStartWith('Connected alice.example');
 
     $this->post("{$trial}/did:plc:alice/check")->assertRedirect($trial);
-    expect(session('result'))->toContain('app.bsky.feed.getTimeline: 200 OK');
+    // The fake server has no popular feeds, so these two fall back to a known one.
+    expect(session('result'))->toContain('app.bsky.feed.getTimeline: 200 OK')
+        ->toContain('app.bsky.feed.getFeedGenerator:')
+        ->toContain('app.bsky.feed.getFeed:');
 
     $this->post("{$trial}/did:plc:alice/refresh")->assertRedirect($trial);
     expect(session('result'))->toStartWith('Refreshed alice.example')

@@ -28,6 +28,8 @@ class OAuthClientFactory
         array $scopes,
         bool $usePkce = false,
     ): AbstractProvider {
+        $http = Http::timeout(self::TIMEOUT);
+
         return new GenericProvider([
             'urlAuthorize' => $authorizeUrl,
             'urlAccessToken' => $tokenUrl,
@@ -40,12 +42,11 @@ class OAuthClientFactory
             'scopeSeparator' => ' ',
             'pkceMethod' => $usePkce ? AbstractProvider::PKCE_METHOD_S256 : null,
         ], [
-            // Laravel's handler stack keeps Http::fake() and HTTP events working. The
-            // timeouts have to be set here because the library sends requests directly.
+            // The library sends requests directly, so it needs Laravel's handler stack for
+            // Http::fake(), and its options for the app-wide ban on following redirects.
             'httpClient' => new Client([
-                'handler' => Http::createPendingRequest()->buildHandlerStack(),
-                'timeout' => self::TIMEOUT,
-                'connect_timeout' => self::TIMEOUT,
+                ...$http->getOptions(),
+                'handler' => $http->buildHandlerStack(),
             ]),
         ]);
     }

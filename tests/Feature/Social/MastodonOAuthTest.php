@@ -158,3 +158,20 @@ it('does not look up the account when the server refuses the code', function () 
 
     Http::assertSentCount(1);
 });
+
+it('does not follow a redirect from the token endpoint', function () {
+    Http::fake([
+        'mastodon.example/oauth/token' => Http::response('', 302, ['Location' => 'http://169.254.169.254/latest/meta-data']),
+        '*' => Http::response(['access_token' => 'from-the-redirect', 'acct' => 'testuser']),
+    ]);
+
+    expect(fn () => (new MastodonOAuthService)->exchangeCode(
+        instance: 'https://mastodon.example',
+        code: 'auth-code',
+        clientId: 'fake-client-id',
+        clientSecret: 'fake-client-secret',
+        redirectUri: 'https://bloom.test/auth/mastodon/callback',
+    ))->toThrow(UnexpectedValueException::class);
+
+    Http::assertSentCount(1);
+});

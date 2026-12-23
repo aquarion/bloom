@@ -11,7 +11,11 @@ use Webauthn\PublicKeyCredentialUserEntity;
 use Webauthn\TrustPath\EmptyTrustPath;
 
 test('registering a passkey stamps last_active_at', function () {
-    $user = User::factory()->create(['last_active_at' => null]);
+    $this->freezeSecond();
+
+    // Recent enough that the RecordUserActivity middleware won't write, so this
+    // only passes if registering the passkey does.
+    $user = User::factory()->create(['last_active_at' => now()->subMinutes(30)]);
     $this->actingAs($user);
 
     $options = new PublicKeyCredentialCreationOptions(
@@ -51,5 +55,5 @@ test('registering a passkey stamps last_active_at', function () {
 
     $this->postJson(route('passkey.register.store'), ['name' => 'New Key'])->assertCreated();
 
-    expect($user->fresh()->last_active_at)->not->toBeNull();
+    expect($user->fresh()->last_active_at->equalTo(now()))->toBeTrue();
 });

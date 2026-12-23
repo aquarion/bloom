@@ -3,7 +3,7 @@
 
 Hi {{ $user->name }},
 
-We haven't seen you sign in for a while. If you don't sign in again soon, your account will be archived and your connected feeds disconnected.
+We haven't seen you on Bloom for a while. If you don't sign in soon, your account will be archived and your connected feeds disconnected.
 
 Just sign in with your passkey any time to keep your account active — no other action is needed.
 

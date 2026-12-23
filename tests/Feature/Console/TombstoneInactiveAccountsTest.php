@@ -211,3 +211,44 @@ test('a stale, never-resurrected tombstone for the same email is replaced rather
     expect($tombstone->name)->toBe('New Name');
     expect($tombstone->original_user_id)->toBe($user->id);
 });
+
+test('does not archive a user who comes back after the run has selected them', function () {
+    Mail::fake();
+
+    $first = User::factory()->create(['last_active_at' => now()->subDays(95)]);
+    $returning = User::factory()->create(['last_active_at' => now()->subDays(95)]);
+
+    // Both users are loaded together, so archiving the first is a chance for the
+    // second to become active before the command reaches them.
+    Tombstone::created(fn () => User::whereKey($returning->id)->update(['last_active_at' => now()]));
+
+    $this->artisan('accounts:tombstone-inactive')
+        ->expectsOutputToContain('Tombstoned 1 account(s), 0 failure(s).')
+        ->expectsOutputToContain('Skipped 1 account(s)')
+        ->assertSuccessful();
+
+    expect(User::find($first->id))->toBeNull();
+    expect(User::find($returning->id))->not->toBeNull();
+    expect(Tombstone::count())->toBe(1);
+    Mail::assertSentCount(1);
+
+    Tombstone::flushEventListeners();
+});
+
+test('does not archive a user who deletes their account after the run has selected them', function () {
+    Mail::fake();
+
+    User::factory()->create(['last_active_at' => now()->subDays(95)]);
+    $deleted = User::factory()->create(['last_active_at' => now()->subDays(95)]);
+
+    Tombstone::created(fn () => User::whereKey($deleted->id)->delete());
+
+    $this->artisan('accounts:tombstone-inactive')
+        ->expectsOutputToContain('Tombstoned 1 account(s), 0 failure(s).')
+        ->assertSuccessful();
+
+    expect(Tombstone::where('original_user_id', $deleted->id)->exists())->toBeFalse();
+    Mail::assertSentCount(1);
+
+    Tombstone::flushEventListeners();
+});

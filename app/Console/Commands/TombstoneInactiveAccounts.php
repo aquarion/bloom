@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Mail\AccountTombstoned;
 use App\Models\Tombstone;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -22,15 +23,19 @@ class TombstoneInactiveAccounts extends Command
         $cutoff = now()->subDays(config('inactivity.tombstone_after_days'));
         $failures = 0;
         $tombstoned = 0;
+        $skipped = 0;
 
         User::query()
             ->whereNotNull('last_active_at')
             ->where('last_active_at', '<=', $cutoff)
             ->with(['passkeys', 'socialAccounts'])
-            ->eachById(function (User $user) use (&$failures, &$tombstoned) {
+            ->eachById(function (User $user) use ($cutoff, &$failures, &$tombstoned, &$skipped) {
                 try {
-                    $this->tombstone($user);
-                    $tombstoned++;
+                    if ($this->tombstone($user, $cutoff)) {
+                        $tombstoned++;
+                    } else {
+                        $skipped++;
+                    }
                 } catch (Throwable $e) {
                     $failures++;
                     Log::error('Failed to tombstone inactive account', [
@@ -42,6 +47,10 @@ class TombstoneInactiveAccounts extends Command
 
         $this->info("Tombstoned {$tombstoned} account(s), {$failures} failure(s).");
 
+        if ($skipped > 0) {
+            $this->info("Skipped {$skipped} account(s) that were used or deleted during the run.");
+        }
+
         if ($failures > 0) {
             $this->error("{$failures} account(s) failed to tombstone. Check logs for details.");
 
@@ -51,13 +60,27 @@ class TombstoneInactiveAccounts extends Command
         return self::SUCCESS;
     }
 
-    private function tombstone(User $user): void
+    /**
+     * Returns false, leaving the account alone, if the user came back or deleted
+     * their account after being selected for archiving.
+     */
+    private function tombstone(User $user, CarbonInterface $cutoff): bool
     {
         $name = $user->name;
         $email = $user->email;
         $userId = $user->id;
 
-        DB::transaction(function () use ($user) {
+        $archived = DB::transaction(function () use ($user, $cutoff): bool {
+            $isStillInactive = User::query()
+                ->whereKey($user->id)
+                ->where('last_active_at', '<=', $cutoff)
+                ->lockForUpdate()
+                ->first() !== null;
+
+            if (! $isStillInactive) {
+                return false;
+            }
+
             $archivedPasskeys = $user->passkeys->map(fn ($passkey) => [
                 'credential_id' => $passkey->credential_id,
                 'public_key' => $passkey->public_key,
@@ -82,7 +105,13 @@ class TombstoneInactiveAccounts extends Command
             ]);
 
             $user->delete();
+
+            return true;
         });
+
+        if (! $archived) {
+            return false;
+        }
 
         try {
             Mail::to($email)->send(new AccountTombstoned($name));
@@ -94,5 +123,7 @@ class TombstoneInactiveAccounts extends Command
                 'exception' => $e->getMessage(),
             ]);
         }
+
+        return true;
     }
 }

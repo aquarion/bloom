@@ -92,3 +92,14 @@ it('returns 500 for a document with malformed yaml frontmatter', function () {
         }
     }
 });
+
+it('states the configured inactivity periods in the privacy policy', function () {
+    $warningDays = config('inactivity.warning_after_days');
+    $archiveDays = config('inactivity.tombstone_after_days');
+
+    $this->withoutVite()->get('/docs/privacy')
+        ->assertInertia(fn ($page) => $page
+            ->where('content', fn ($content) => str_contains($content, "use Bloom for {$archiveDays} days")
+                && str_contains($content, "warning after {$warningDays} days"))
+        );
+});

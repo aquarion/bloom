@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use RuntimeException;
 
 /**
+ * @property array<string, string|int>|null $oauth_session A BlueskySession, for accounts connected with OAuth.
  * @property-read string|null $feed_name Virtual attribute (see feedName()) — not a DB column.
  */
 class SocialAccount extends Model
@@ -19,11 +20,11 @@ class SocialAccount extends Model
 
     protected $fillable = [
         'user_id', 'provider', 'feed_type', 'instance_url',
-        'access_token', 'token_secret', 'handle',
+        'access_token', 'token_secret', 'oauth_session', 'handle', 'did',
         'auth_failed_at', 'feed_settings',
     ];
 
-    protected $hidden = ['access_token', 'token_secret'];
+    protected $hidden = ['access_token', 'token_secret', 'oauth_session'];
 
     protected $appends = ['feed_name'];
 
@@ -31,6 +32,7 @@ class SocialAccount extends Model
         'provider' => ProviderType::class,
         'access_token' => 'encrypted',  // pragma: allowlist secret
         'token_secret' => 'encrypted',  // pragma: allowlist secret
+        'oauth_session' => 'encrypted:array',
         'auth_failed_at' => 'datetime',
         'feed_settings' => 'array',
     ];
@@ -78,6 +80,15 @@ class SocialAccount extends Model
         }
 
         return ucwords(str_replace(['-', '_'], ' ', $slug));
+    }
+
+    /**
+     * Whether a Bluesky account was connected with OAuth instead of an app password. Stays true
+     * after the sign-in ends, so that Bloom knows how to reconnect it.
+     */
+    public function usesBlueskyOAuth(): bool
+    {
+        return $this->provider === ProviderType::Bluesky && $this->did !== null;
     }
 
     /** @return array{provider: string, feed_type: string, instance_url: ?string, handle: ?string} */

@@ -6,13 +6,14 @@ use App\Contracts\HostResolver;
 use App\Enums\Role;
 use App\Models\Passkey;
 use App\Models\User;
-use App\Rules\SafeInstanceUrl;
+use App\Services\Bluesky\ServerCheck;
 use App\Services\Dns\DnsHostResolver;
 use App\Services\Feed\FeedDemoFixtures;
 use App\Socialite\Bluesky\AccountResolver;
 use App\Socialite\Bluesky\BlueskyException;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Events\DiagnosingHealth;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +21,6 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Laravel\Passkeys\Passkeys;
@@ -36,10 +36,10 @@ class AppServiceProvider extends ServiceProvider
 
         // Every server an account points at gets the same checks as one typed in by hand.
         $this->app->bind(AccountResolver::class, fn (): AccountResolver => new AccountResolver(function (string $url): void {
-            $validator = Validator::make(['server' => $url], ['server' => [new SafeInstanceUrl]]);
-
-            if ($validator->fails()) {
-                throw new BlueskyException($validator->errors()->first());
+            try {
+                app(ServerCheck::class)->assertSafe($url);
+            } catch (ConnectionException $exception) {
+                throw new BlueskyException($exception->getMessage(), previous: $exception);
             }
         }));
     }

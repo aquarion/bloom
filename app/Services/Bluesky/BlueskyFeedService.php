@@ -4,25 +4,22 @@ namespace App\Services\Bluesky;
 
 use App\Contracts\ProviderFeedSource;
 use App\Models\SocialAccount;
-use App\Rules\SafeInstanceUrl;
+use App\Socialite\Bluesky\AtprotoQuery;
+use App\Socialite\Bluesky\BlueskyException;
+use App\Socialite\Bluesky\SessionRevokedException;
 use Carbon\CarbonInterface;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Validator;
 
 class BlueskyFeedService implements ProviderFeedSource
 {
-    private const DEFAULT_SERVER = 'https://bsky.social';
-
     private const TIMEOUT = 10;
 
     /** For threads and profiles, which posts can be shown without. */
     private const EXTRAS_TIMEOUT = 5;
-
-    private const SAFE_SERVER_TTL = 60; // 1 minute
 
     private const TIMELINE_TTL = 120; // 2 minutes
 
@@ -34,7 +31,11 @@ class BlueskyFeedService implements ProviderFeedSource
 
     private const THREAD_TTL = 900; // 15 minutes — replies can arrive after the initial fetch
 
-    public function __construct(private BlueskyAuthService $auth) {}
+    public function __construct(
+        private BlueskyAuthService $auth,
+        private BlueskyOAuth $oauth,
+        private ServerCheck $servers,
+    ) {}
 
     /**
      * The reply tree rooted just below the given post, for self-reply thread detection.
@@ -157,7 +158,7 @@ class BlueskyFeedService implements ProviderFeedSource
 
         try {
             $response = $this->request($account, 'app.bsky.feed.getFeedGenerator', ['feed' => $feedUri]);
-        } catch (RequestException|ConnectionException $e) {
+        } catch (RequestException|ConnectionException|SessionRevokedException $e) {
             Cache::put($cacheKey, false, 300);
 
             return null;
@@ -234,9 +235,7 @@ class BlueskyFeedService implements ProviderFeedSource
             }
 
             try {
-                $actorQuery = implode('&', array_map(fn ($d) => 'actors='.rawurlencode($d), $batch));
-
-                $response = $this->request($account, 'app.bsky.actor.getProfiles?'.$actorQuery, timeout: self::EXTRAS_TIMEOUT);
+                $response = $this->request($account, 'app.bsky.actor.getProfiles', ['actors' => $batch], self::EXTRAS_TIMEOUT);
 
                 $fetched = [];
                 foreach ($response['profiles'] ?? [] as $profile) {
@@ -358,9 +357,7 @@ class BlueskyFeedService implements ProviderFeedSource
 
         foreach (array_chunk($didsToFetch, 25) as $batch) {
             try {
-                $actorQuery = implode('&', array_map(fn ($d) => 'actors='.rawurlencode($d), $batch));
-
-                $profiles = $this->request($account, 'app.bsky.actor.getProfiles?'.$actorQuery, timeout: self::EXTRAS_TIMEOUT);
+                $profiles = $this->request($account, 'app.bsky.actor.getProfiles', ['actors' => $batch], self::EXTRAS_TIMEOUT);
 
                 $fetched = [];
                 foreach ($profiles['profiles'] ?? [] as $profile) {
@@ -402,14 +399,56 @@ class BlueskyFeedService implements ProviderFeedSource
         }, $feedPosts);
     }
 
-    private function request(SocialAccount $account, string $endpoint, array $params = [], int $timeout = self::TIMEOUT): array
+    /**
+     * @param  array<string, mixed>  $params
+     * @return array<string, mixed>
+     */
+    private function request(SocialAccount $account, string $endpoint, array $params, int $timeout = self::TIMEOUT): array
+    {
+        return $account->usesBlueskyOAuth()
+            ? $this->requestWithOAuth($account, $endpoint, $params, $timeout)
+            : $this->requestWithAppPassword($account, $endpoint, $params, $timeout);
+    }
+
+    /**
+     * @param  array<string, mixed>  $params
+     * @return array<string, mixed>
+     */
+    private function requestWithOAuth(SocialAccount $account, string $endpoint, array $params, int $timeout): array
+    {
+        try {
+            $result = $this->oauth->client(new AccountSessionStore($account))
+                ->get($endpoint, $params, $timeout)
+                ->throw()
+                ->json() ?? [];
+        } catch (SessionRevokedException $exception) {
+            $account->update(['auth_failed_at' => now()]);
+
+            throw $exception;
+        } catch (BlueskyException $exception) {
+            // The server gave an answer that makes no sense, which could be temporary.
+            throw new ConnectionException($exception->getMessage(), previous: $exception);
+        }
+
+        if ($account->auth_failed_at !== null) {
+            $account->update(['auth_failed_at' => null]);
+        }
+
+        return $result;
+    }
+
+    /**
+     * @param  array<string, mixed>  $params
+     * @return array<string, mixed>
+     */
+    private function requestWithAppPassword(SocialAccount $account, string $endpoint, array $params, int $timeout): array
     {
         $server = $this->server($account);
-        $this->assertSafe($server);
+        $this->servers->assertSafe($server);
 
         $call = fn (string $token): array => Http::timeout($timeout)
             ->withToken($token)
-            ->get("{$server}/xrpc/{$endpoint}", $params ?: null)
+            ->get("{$server}/xrpc/{$endpoint}", AtprotoQuery::encode($params))
             ->throw()
             ->json() ?? [];
 
@@ -452,29 +491,7 @@ class BlueskyFeedService implements ProviderFeedSource
 
     private function server(SocialAccount $account): string
     {
-        return rtrim($account->instance_url ?: self::DEFAULT_SERVER, '/');
-    }
-
-    /**
-     * The address was checked when the account was connected, but its DNS may have changed since.
-     * A good result is kept briefly, because a page of posts takes several requests and a slow
-     * DNS lookup isn't covered by their timeouts.
-     */
-    private function assertSafe(string $server): void
-    {
-        $cacheKey = 'bluesky:safe-server:'.md5($server);
-
-        if ($server === self::DEFAULT_SERVER || Cache::has($cacheKey)) {
-            return;
-        }
-
-        $validator = Validator::make(['server' => $server], ['server' => [new SafeInstanceUrl]]);
-
-        if ($validator->fails()) {
-            throw new ConnectionException("Can't use this account's server: {$validator->errors()->first()}");
-        }
-
-        Cache::put($cacheKey, true, self::SAFE_SERVER_TTL);
+        return rtrim($account->instance_url ?: ServerCheck::DEFAULT_SERVER, '/');
     }
 
     private function safeUrl(?string $url): string

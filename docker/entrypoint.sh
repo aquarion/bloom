@@ -22,8 +22,9 @@ php artisan view:cache || {
     exit 1
 }
 
+# Only the web server migrates, because the scheduler and workers start at the same time.
 # Set RUN_MIGRATIONS=false on additional replicas to avoid concurrent migration attempts.
-if [ "${RUN_MIGRATIONS:-true}" = "true" ]; then
+if [ "$#" -eq 0 ] && [ "${RUN_MIGRATIONS:-true}" = "true" ]; then
     echo "[entrypoint] Running migrations..."
     php artisan migrate --force || {
         echo "[entrypoint] ERROR: php artisan migrate --force failed" >&2

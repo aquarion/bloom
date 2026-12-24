@@ -42,8 +42,7 @@ class BlueskyOAuth
         return new ClientConfig(
             clientId: route('bluesky.oauth.metadata'),
             jwksUrl: route('bluesky.oauth.jwks'),
-            // Nothing answers here until the sign-in flow is added (#543).
-            redirectUrl: url('auth/bluesky/callback'),
+            redirectUrl: route('bluesky.oauth.callback'),
             key: SigningKey::fromPem($key),
             scopes: ['atproto', ...array_map(fn (string $method): string => "rpc:{$method}?aud=*", self::READS)],
             name: 'Bloom',

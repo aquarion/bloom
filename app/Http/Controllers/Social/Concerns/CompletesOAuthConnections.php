@@ -27,15 +27,15 @@ trait CompletesOAuthConnections
     }
 
     /**
-     * Checks the callback and runs the provider's Socialite sign-in, which verifies the state.
+     * Runs the provider's Socialite sign-in, which verifies the state.
      *
-     * @param  Closure(): array{access_token: string, handle: string}  $signIn
-     * @return array{access_token: string, handle: string}
+     * @template T
+     *
+     * @param  Closure(): T  $signIn
+     * @return T
      */
-    protected function finishSignIn(Request $request, Closure $signIn): array
+    protected function finishSignIn(Closure $signIn): mixed
     {
-        $request->validate(['code' => 'required|string', 'state' => 'required|string']);
-
         try {
             return $signIn();
         } catch (InvalidStateException) {
@@ -88,7 +88,7 @@ trait CompletesOAuthConnections
         return $this->connectionStatus($provider, 'connected');
     }
 
-    private function connectionStatus(ProviderType $provider, string $status): RedirectResponse
+    protected function connectionStatus(ProviderType $provider, string $status): RedirectResponse
     {
         return redirect()->route('connections.edit')
             ->with('status', "{$provider->value}-{$status}");

@@ -10,6 +10,7 @@ use App\Socialite\Bluesky\SigningKey;
 use Firebase\JWT\JWT;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia;
 use Tests\Support\FakeAtproto;
 
 beforeEach(function () {
@@ -67,6 +68,35 @@ it('connects a new account that can read its feed', function () {
 it('explains when a handle cannot be used', function (?string $handle) {
     $this->post('/auth/bluesky/oauth', ['handle' => $handle])->assertSessionHasErrors('handle');
 })->with([null, 'not a handle', 'nobody.example']);
+
+it('says when nobody has that handle', function () {
+    $this->post('/auth/bluesky/oauth', ['handle' => 'nobody.example'])
+        ->assertSessionHasErrors(['handle' => 'Could not find a Bluesky account with that handle.']);
+});
+
+it('does not blame the handle when its site is down', function () {
+    Http::swap(new Factory);
+    Http::fake(['nobody.example/*' => Http::response('', 503)]);
+
+    $this->post('/auth/bluesky/oauth', ['handle' => 'nobody.example'])
+        ->assertSessionHasErrors(['handle' => 'nobody.example answered with 503.']);
+});
+
+it('tells the connections page which accounts use OAuth', function (?string $key, bool $available) {
+    ($this->connect)();
+    ($this->appPasswordAccount)(['handle' => '@bob.example'], 'did:plc:bob');
+    config(['services.bluesky.oauth_private_key' => $key ?? config('services.bluesky.oauth_private_key')]);
+
+    $this->withoutVite()->get('/settings/connections')->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('blueskyOAuthAvailable', $available)
+        ->where('connections.0.uses_oauth', true)
+        ->where('connections.1.uses_oauth', false)
+        ->missing('connections.0.did')
+        ->missing('connections.0.oauth_session'));
+})->with([
+    'with a key' => [null, true],
+    'without a key' => ['', false],
+]);
 
 it('explains when the account\'s server is down', function () {
     Http::swap(new Factory);
@@ -153,7 +183,7 @@ it('changes nothing when someone reconnects with a different account', function 
 it('moves an app password account to OAuth and keeps its settings', function (Closure $start) {
     $account = ($this->appPasswordAccount)();
 
-    ($this->finish)($start->call($this, $account))->assertSessionHas('status', 'bluesky-reconnected');
+    ($this->finish)($start->call($this, $account))->assertSessionHas('status', 'bluesky-converted');
 
     $moved = $this->user->socialAccounts()->sole();
     expect($moved->id)->toBe($account->id)

@@ -92,7 +92,7 @@ class BlueskyController extends Controller
             ->with('status', 'bluesky-reconnected');
     }
 
-    private function attemptCreateSession(string $handle, string $appPassword, string $pdsUrl): array
+    private function attemptCreateSession(string $handle, #[\SensitiveParameter] string $appPassword, string $pdsUrl): array
     {
         try {
             return $this->auth->createSession($handle, $appPassword, $pdsUrl);

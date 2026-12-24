@@ -1,9 +1,18 @@
 ---
 title: Legal Changes
-last_updated: "2026-12-23"
+last_updated: "2026-12-24"
 ---
 
 A record of changes to our Privacy Policy and Cookie Policy, newest first.
+
+## 2026-12-24 — Connecting Bluesky accounts
+
+Privacy Policy updated because you can now connect a Bluesky account by approving Bloom on your own server, instead of with an app password. It now covers:
+
+- your Bluesky account's permanent ID and server address, which we store
+- the private key we store to sign requests for accounts connected this way
+- what happens to an app password, which we send to your server once and don't keep
+- Bluesky's account directory, which we use to find your server
 
 ## 2026-12-23 — Inactive account archiving and third parties
 

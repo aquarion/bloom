@@ -27,10 +27,12 @@ class ConnectionsController extends Controller
             ->first();
 
         $connections = $request->user()->socialAccounts()
-            ->select('id', 'provider', 'feed_type', 'handle', 'instance_url', 'auth_failed_at', 'feed_settings')
+            ->select('id', 'provider', 'feed_type', 'handle', 'instance_url', 'auth_failed_at', 'feed_settings', 'did')
+            // Otherwise converting an account can move it, because the database sorts by server.
+            ->orderBy('id')
             ->get()
             ->map(function (SocialAccount $account) use ($homeAccount) {
-                $attributes = $account->toArray();
+                $attributes = [...$account->makeHidden('did')->toArray(), 'uses_oauth' => $account->usesBlueskyOAuth()];
 
                 if ($account->feed_type !== 'bluesky_feed' || $homeAccount === null) {
                     return $attributes;
@@ -51,6 +53,7 @@ class ConnectionsController extends Controller
 
         return Inertia::render('settings/connections', [
             'connections' => $connections,
+            'blueskyOAuthAvailable' => $this->oauth->isConfigured(),
             'status' => $request->session()->get('status'),
         ]);
     }

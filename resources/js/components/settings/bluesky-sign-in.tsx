@@ -1,0 +1,249 @@
+import { Form } from '@inertiajs/react';
+import { useState } from 'react';
+import InputError from '@/components/input-error';
+import type { BlueskyConnection } from '@/components/settings/provider-section';
+import { DisconnectButton } from '@/components/settings/provider-section';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import bluesky from '@/routes/bluesky';
+import blueskyOAuth from '@/routes/bluesky/oauth';
+
+/**
+ * Switches between signing in on the account's own server, and an app password. A copy of
+ * Bloom that has no key for OAuth only offers app passwords.
+ */
+function MethodToggle({
+    usingAppPassword,
+    onToggle,
+}: {
+    usingAppPassword: boolean;
+    onToggle: () => void;
+}) {
+    return (
+        <button
+            type="button"
+            onClick={onToggle}
+            className="text-muted-foreground hover:text-foreground text-xs underline"
+        >
+            {usingAppPassword
+                ? 'Sign in with Bluesky instead'
+                : 'Use an app password instead'}
+        </button>
+    );
+}
+
+function HandleField({ error }: { error?: string }) {
+    return (
+        <div className="space-y-1">
+            <Label htmlFor="bsky_handle">Handle</Label>
+            <Input
+                id="bsky_handle"
+                name="handle"
+                placeholder="alice.bsky.social"
+            />
+            <InputError message={error} />
+        </div>
+    );
+}
+
+function AddWithOAuthForm() {
+    return (
+        <Form {...blueskyOAuth.redirect.form()} className="space-y-3">
+            {({ processing, errors }) => (
+                <>
+                    <HandleField error={errors.handle} />
+                    <p className="text-muted-foreground text-xs">
+                        You'll approve Bloom on your own Bluesky server, then
+                        come back here.
+                    </p>
+                    <Button type="submit" disabled={processing}>
+                        Connect Bluesky
+                    </Button>
+                </>
+            )}
+        </Form>
+    );
+}
+
+function AddWithAppPasswordForm() {
+    return (
+        <Form {...bluesky.store.form()} className="space-y-3">
+            {({ processing, errors }) => (
+                <>
+                    <HandleField error={errors.handle} />
+                    <div className="space-y-1">
+                        <Label htmlFor="app_password">App Password</Label>
+                        <Input
+                            id="app_password"
+                            name="app_password"
+                            type="password"
+                            placeholder="xxxx-xxxx-xxxx-xxxx"
+                        />
+                        <InputError message={errors.app_password} />
+                        <p className="text-muted-foreground text-xs">
+                            Generate one at Settings &rarr; Privacy and Security
+                            &rarr; App Passwords in Bluesky.
+                        </p>
+                    </div>
+                    <div className="space-y-1">
+                        <Label htmlFor="pds_url">
+                            PDS URL{' '}
+                            <span className="text-muted-foreground text-xs font-normal">
+                                (optional — leave blank for bsky.social)
+                            </span>
+                        </Label>
+                        <Input
+                            id="pds_url"
+                            name="pds_url"
+                            placeholder="https://bsky.social"
+                        />
+                        <InputError message={errors.pds_url} />
+                    </div>
+                    <Button type="submit" disabled={processing}>
+                        Connect Bluesky
+                    </Button>
+                </>
+            )}
+        </Form>
+    );
+}
+
+export function BlueskyAddForm({
+    oauthAvailable,
+}: {
+    oauthAvailable: boolean;
+}) {
+    const [usingAppPassword, setUsingAppPassword] = useState(!oauthAvailable);
+
+    return (
+        <div className="bg-muted/50 space-y-3 rounded-md border p-4">
+            <p className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
+                Add account
+            </p>
+            {usingAppPassword ? (
+                <AddWithAppPasswordForm />
+            ) : (
+                <AddWithOAuthForm />
+            )}
+            {oauthAvailable && (
+                <MethodToggle
+                    usingAppPassword={usingAppPassword}
+                    onToggle={() => setUsingAppPassword((using) => !using)}
+                />
+            )}
+        </div>
+    );
+}
+
+function OAuthButton({
+    connection,
+    label,
+    variant,
+}: {
+    connection: BlueskyConnection;
+    label: string;
+    variant?: 'outline';
+}) {
+    return (
+        <Form {...blueskyOAuth.reauth.form(connection)}>
+            {({ processing, errors }) => (
+                <div className="flex flex-col items-end gap-1">
+                    <Button
+                        type="submit"
+                        size="sm"
+                        variant={variant}
+                        disabled={processing}
+                    >
+                        {label}
+                    </Button>
+                    <InputError message={errors.handle} />
+                </div>
+            )}
+        </Form>
+    );
+}
+
+export function BlueskyConvertButton({
+    connection,
+}: {
+    connection: BlueskyConnection;
+}) {
+    return (
+        <OAuthButton
+            connection={connection}
+            label="Convert to OAuth"
+            variant="outline"
+        />
+    );
+}
+
+export function BlueskyReauthForm({
+    connection,
+    oauthAvailable,
+}: {
+    connection: BlueskyConnection;
+    oauthAvailable: boolean;
+}) {
+    const usesOAuth = connection.uses_oauth ?? false;
+    const [usingAppPassword, setUsingAppPassword] = useState(
+        !oauthAvailable && !usesOAuth,
+    );
+
+    return (
+        <div className="space-y-2">
+            <div className="flex items-start justify-between gap-2">
+                <p className="text-sm text-amber-600">
+                    <strong>{connection.handle}</strong> — credentials expired
+                </p>
+                <div className="flex items-start gap-2">
+                    {!usingAppPassword && (
+                        <OAuthButton
+                            connection={connection}
+                            label="Reconnect"
+                        />
+                    )}
+                    <DisconnectButton
+                        connection={connection}
+                        label="Disconnect"
+                    />
+                </div>
+            </div>
+            {usingAppPassword && (
+                <Form {...bluesky.update.form(connection)}>
+                    {({ processing, errors }) => (
+                        <div className="flex items-start gap-2">
+                            <div className="flex-1 space-y-1">
+                                <Label
+                                    htmlFor={`app_password_${connection.id}`}
+                                >
+                                    New app password
+                                </Label>
+                                <Input
+                                    id={`app_password_${connection.id}`}
+                                    name="app_password"
+                                    type="password"
+                                    placeholder="xxxx-xxxx-xxxx-xxxx"
+                                />
+                                <InputError message={errors.app_password} />
+                            </div>
+                            <Button
+                                type="submit"
+                                disabled={processing}
+                                className="mt-6"
+                            >
+                                Reconnect
+                            </Button>
+                        </div>
+                    )}
+                </Form>
+            )}
+            {oauthAvailable && !usesOAuth && (
+                <MethodToggle
+                    usingAppPassword={usingAppPassword}
+                    onToggle={() => setUsingAppPassword((using) => !using)}
+                />
+            )}
+        </div>
+    );
+}

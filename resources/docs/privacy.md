@@ -1,6 +1,6 @@
 ---
 title: Privacy Policy
-last_updated: "2026-12-23"
+last_updated: "2026-12-24"
 ---
 
 Bloom is operated by **[Istic Networks Ltd.](https://istic.co)**, registered in England and Wales. Contact: [hello@istic.net](mailto:hello@istic.net) · [istic.co](https://istic.co).
@@ -13,7 +13,7 @@ When you create an account, we collect:
 - **Passkey credentials** — a cryptographic public key, credential ID, and usage counter enabling passwordless sign-in. Your private key never leaves your device.
 - **Session data** — IP address, browser user agent, and activity timestamps to maintain your login session.
 - **Account activity** — when you last used Bloom, recorded when you sign in or add a passkey and at most once an hour while you use Bloom, and whether we have sent you an inactivity warning, so we can archive accounts that are no longer used.
-- **Social account credentials** — your Mastodon handle and instance URL, or your Bluesky handle, and OAuth tokens used to fetch your home feed.
+- **Social account credentials** — your Mastodon handle and instance URL, or your Bluesky handle, permanent account ID (DID) and server address, and the access tokens used to fetch your home feed. If you connect Bluesky with an app password, we send it to your server once and don't keep it. If you connect by approving Bloom on your server, we also store a private key that Bloom uses to sign its requests. The tokens and key are encrypted.
 
 We also collect:
 
@@ -39,6 +39,7 @@ We use your data only to operate Bloom. We do not sell your data, share it with 
 
 - **Matomo** — analytics hosted on stat.istic.net, configured to anonymise IP addresses. Data does not leave our infrastructure.
 - **Mastodon and Bluesky providers** — we communicate with your connected provider's API on your behalf. Credentials are stored only to maintain this connection.
+- **Bluesky's account directory** — when you connect a Bluesky account, we look up your handle, then ask [plc.directory](https://plc.directory) which server your account is on. It receives your account ID, but nothing that links it to your Bloom account.
 - **Gravatar** — your profile icon in Bloom comes from [Gravatar](https://gravatar.com), run by Automattic. When you are signed in, your browser requests it using a hash of your email address, so Gravatar receives that hash and your IP address. If your address has a Gravatar account, Gravatar can link the request to it. If not, we show your initials.
 - **The front page's public feed** — our front page shows recent posts from the public timeline of a Mastodon server, which is named alongside each post. Our server fetches them and keeps a temporary copy for up to seven days. We don't send that server any information about you when we do.
 - **Images in posts** — on the front page and in your feed, your browser loads avatars, photos, and link previews directly from wherever they are hosted. That includes Mastodon and Bluesky servers, favicone.com for website icons, and YouTube for video thumbnails. Those services receive your IP address and browser details, as they would if you visited them.
@@ -47,14 +48,14 @@ We use your data only to operate Bloom. We do not sell your data, share it with 
 
 - Account data (name, email, passkeys) is held until you delete your account, or until it is archived for inactivity. See "Inactive accounts" below for what we keep then.
 - Session data is cleared on logout or after two weeks of inactivity.
-- OAuth tokens for your social accounts are deleted when you disconnect an account, delete your Bloom account, or your account is archived. Handles and instance URLs are deleted when you disconnect an account or delete your Bloom account, but are kept if your account is archived.
+- Access tokens and keys for your social accounts, and Bluesky account IDs, are deleted when you disconnect an account, delete your Bloom account, or your account is archived. When you disconnect a Bluesky account that you connected by approving Bloom, we also ask your server to end the sign-in. Handles and instance URLs are deleted when you disconnect an account or delete your Bloom account, but are kept if your account is archived.
 - Analytics data is retained for 13 months, then automatically deleted.
 
 ### Inactive accounts
 
 If you don't use Bloom for 90 days, we archive your account. We aim to email you a warning after 83 days, and we email you again once the account is archived. Signing in, or opening any page while signed in, restarts the 90 days. Accounts that haven't been used since we introduced archiving in July 2026 are not archived automatically.
 
-When we archive an account, we delete the account itself, including your email address, your feed preferences, and the OAuth tokens for your social accounts. We keep:
+When we archive an account, we delete the account itself, including your email address, your feed preferences, and the access tokens and keys for your social accounts. We keep:
 
 - **Your name**, your old account number, and the date the account was archived.
 - **A hash of your email address**, in place of the address itself. The address isn't stored in readable form, but anyone with the hash who already knows or guesses your address could check that it matches. We use it to recognise your address when you ask for your account back.

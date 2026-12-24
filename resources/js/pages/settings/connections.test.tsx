@@ -70,6 +70,20 @@ vi.mock('@/routes/bluesky', () => ({
     },
 }));
 
+vi.mock('@/routes/bluesky/oauth', () => ({
+    default: {
+        redirect: {
+            form: () => ({ action: '/auth/bluesky/oauth', method: 'post' }),
+        },
+        reauth: {
+            form: ({ id }: { id: number }) => ({
+                action: `/auth/connections/${id}/bluesky/oauth`,
+                method: 'post',
+            }),
+        },
+    },
+}));
+
 vi.mock('@/routes/mastodon', () => ({
     default: {
         redirect: {
@@ -401,5 +415,111 @@ describe('Connections', () => {
         expect(form).toHaveAttribute('method', 'patch');
 
         await user.click(reconnect);
+    });
+
+    describe('when Bluesky OAuth is available', () => {
+        const renderBluesky = (overrides?: Partial<BlueskyConnection>) =>
+            render(
+                <Connections
+                    connections={
+                        overrides ? [makeBlueskyConnection(overrides)] : []
+                    }
+                    blueskyOAuthAvailable
+                />,
+            );
+        const formFor = (button: string) =>
+            screen.getByRole('button', { name: button }).closest('form');
+
+        it('asks for only a handle, and offers an app password as a fallback', async () => {
+            const user = userEvent.setup();
+            renderBluesky();
+
+            expect(screen.getByLabelText('Handle')).toBeInTheDocument();
+            expect(
+                screen.queryByLabelText('App Password'),
+            ).not.toBeInTheDocument();
+            expect(formFor('Connect Bluesky')).toHaveAttribute(
+                'action',
+                '/auth/bluesky/oauth',
+            );
+
+            await user.click(screen.getByText('Use an app password instead'));
+
+            expect(screen.getByLabelText('App Password')).toBeInTheDocument();
+            expect(formFor('Connect Bluesky')).toHaveAttribute(
+                'action',
+                '/auth/bluesky',
+            );
+
+            await user.click(screen.getByText('Sign in with Bluesky instead'));
+
+            expect(
+                screen.queryByLabelText('App Password'),
+            ).not.toBeInTheDocument();
+        });
+
+        it('offers to convert a working app password account', () => {
+            renderBluesky({ id: 12, uses_oauth: false });
+
+            expect(formFor('Convert to OAuth')).toHaveAttribute(
+                'action',
+                '/auth/connections/12/bluesky/oauth',
+            );
+        });
+
+        it('does not offer to convert an account that uses OAuth', () => {
+            renderBluesky({ uses_oauth: true });
+
+            expect(
+                screen.queryByText('Convert to OAuth'),
+            ).not.toBeInTheDocument();
+        });
+
+        it('reconnects an app password account with OAuth, or a new app password', async () => {
+            const user = userEvent.setup();
+            renderBluesky({
+                id: 12,
+                uses_oauth: false,
+                auth_failed_at: '2024-01-01',
+            });
+            const row = within(screen.getByTestId('account-12'));
+
+            expect(formFor('Reconnect')).toHaveAttribute(
+                'action',
+                '/auth/connections/12/bluesky/oauth',
+            );
+
+            await user.click(row.getByText('Use an app password instead'));
+
+            expect(row.getByLabelText('New app password')).toBeInTheDocument();
+            expect(formFor('Reconnect')).toHaveAttribute(
+                'action',
+                '/auth/connections/12/bluesky',
+            );
+        });
+
+        it('does not offer an app password to reconnect an account that uses OAuth', () => {
+            renderBluesky({
+                id: 12,
+                uses_oauth: true,
+                auth_failed_at: '2024-01-01',
+            });
+
+            expect(
+                within(screen.getByTestId('account-12')).queryByText(
+                    'Use an app password instead',
+                ),
+            ).not.toBeInTheDocument();
+        });
+    });
+
+    it('offers only app passwords when Bluesky OAuth is not set up', () => {
+        render(<Connections connections={[makeBlueskyConnection()]} />);
+
+        expect(screen.getByLabelText('App Password')).toBeInTheDocument();
+        expect(screen.queryByText('Convert to OAuth')).not.toBeInTheDocument();
+        expect(
+            screen.queryByText('Sign in with Bluesky instead'),
+        ).not.toBeInTheDocument();
     });
 });

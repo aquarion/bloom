@@ -3,6 +3,11 @@ import { SiBluesky, SiMastodon } from 'react-icons/si';
 import Heading from '@/components/heading';
 import InstanceCombobox from '@/components/InstanceCombobox';
 import InputError from '@/components/input-error';
+import {
+    BlueskyAddForm,
+    BlueskyConvertButton,
+    BlueskyReauthForm,
+} from '@/components/settings/bluesky-sign-in';
 import type {
     BlueskyConnection,
     MastodonConnection,
@@ -10,7 +15,6 @@ import type {
     SocialConnection,
 } from '@/components/settings/provider-section';
 import {
-    BlueskyReauthForm,
     MastodonReauthForm,
     ProviderSection,
 } from '@/components/settings/provider-section';
@@ -19,7 +23,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import SettingsPageLayout from '@/layouts/settings-page-layout';
-import bluesky from '@/routes/bluesky';
 import { edit } from '@/routes/connections';
 import blueskyFeeds from '@/routes/connections/bluesky-feeds';
 import publicMastodon from '@/routes/connections/public-mastodon';
@@ -61,6 +64,10 @@ const STATUS_MESSAGES: Record<
         tone: 'success',
         text: 'Bluesky account reconnected.',
     },
+    'bluesky-converted': {
+        tone: 'success',
+        text: 'Bluesky account converted to OAuth. You can now delete its app password in Bluesky.',
+    },
     'bluesky-disconnected': {
         tone: 'success',
         text: 'Bluesky account disconnected.',
@@ -90,8 +97,10 @@ const STATUS_MESSAGES: Record<
 export default function Connections({
     connections,
     status,
+    blueskyOAuthAvailable = false,
 }: {
     connections: SocialConnection[];
+    blueskyOAuthAvailable?: boolean;
     status?: string;
 }) {
     const mastodonHome = connections.filter(
@@ -119,7 +128,7 @@ export default function Connections({
         primary: {
             heading: 'Connected accounts',
             connections: mastodonHome,
-            ReauthForm: MastodonReauthForm,
+            renderReauthForm: (c) => <MastodonReauthForm connection={c} />,
             showFeedSettings: true,
             renderLabel: (c) => (
                 <>
@@ -213,66 +222,18 @@ export default function Connections({
         primary: {
             heading: 'Connected accounts',
             connections: blueskyHome,
-            ReauthForm: BlueskyReauthForm,
+            renderReauthForm: (c) => (
+                <BlueskyReauthForm
+                    connection={c}
+                    oauthAvailable={blueskyOAuthAvailable}
+                />
+            ),
             showFeedSettings: true,
             renderLabel: (c) => <strong>{c.handle}</strong>,
-            addForm: (
-                <div className="bg-muted/50 rounded-md border p-4">
-                    <p className="text-muted-foreground mb-3 text-xs font-semibold tracking-wide uppercase">
-                        Add account
-                    </p>
-                    <Form {...bluesky.store.form()} className="space-y-3">
-                        {({ processing, errors }) => (
-                            <>
-                                <div className="space-y-1">
-                                    <Label htmlFor="bsky_handle">Handle</Label>
-                                    <Input
-                                        id="bsky_handle"
-                                        name="handle"
-                                        placeholder="alice.bsky.social"
-                                    />
-                                    <InputError message={errors.handle} />
-                                </div>
-                                <div className="space-y-1">
-                                    <Label htmlFor="app_password">
-                                        App Password
-                                    </Label>
-                                    <Input
-                                        id="app_password"
-                                        name="app_password"
-                                        type="password"
-                                        placeholder="xxxx-xxxx-xxxx-xxxx"
-                                    />
-                                    <InputError message={errors.app_password} />
-                                    <p className="text-muted-foreground text-xs">
-                                        Generate one at Settings &rarr; Privacy
-                                        and Security &rarr; App Passwords in
-                                        Bluesky.
-                                    </p>
-                                </div>
-                                <div className="space-y-1">
-                                    <Label htmlFor="pds_url">
-                                        PDS URL{' '}
-                                        <span className="text-muted-foreground text-xs font-normal">
-                                            (optional — leave blank for
-                                            bsky.social)
-                                        </span>
-                                    </Label>
-                                    <Input
-                                        id="pds_url"
-                                        name="pds_url"
-                                        placeholder="https://bsky.social"
-                                    />
-                                    <InputError message={errors.pds_url} />
-                                </div>
-                                <Button type="submit" disabled={processing}>
-                                    Connect Bluesky
-                                </Button>
-                            </>
-                        )}
-                    </Form>
-                </div>
-            ),
+            renderActions: (c) =>
+                blueskyOAuthAvailable &&
+                !c.uses_oauth && <BlueskyConvertButton connection={c} />,
+            addForm: <BlueskyAddForm oauthAvailable={blueskyOAuthAvailable} />,
         },
         secondary: {
             heading: 'Algorithmic feeds',

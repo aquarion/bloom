@@ -1,15 +1,14 @@
 import { Form, router, useForm } from '@inertiajs/react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
-import type { ComponentType, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useState } from 'react';
 import FeedSettingsController from '@/actions/App/Http/Controllers/Settings/FeedSettingsController';
-import InputError from '@/components/input-error';
+
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { usePasskey } from '@/hooks/use-passkey';
-import bluesky from '@/routes/bluesky';
 import { destroy as disconnectAccount } from '@/routes/connections';
 import mastodon from '@/routes/mastodon';
 
@@ -50,6 +49,8 @@ export interface BlueskyConnection
     /** Resolved live for bluesky_feed connections (see ConnectionsController::edit); absent otherwise. */
     feed_avatar?: string | null;
     feed_creator_handle?: string | null;
+    /** Whether a home account signed in with OAuth, rather than an app password. */
+    uses_oauth?: boolean;
 }
 
 export type SocialConnection = MastodonConnection | BlueskyConnection;
@@ -62,8 +63,10 @@ export interface ProviderSectionConfig<
     primary?: {
         heading: string;
         connections: C[];
-        ReauthForm: ComponentType<{ connection: C }>;
+        renderReauthForm: (connection: C) => ReactNode;
         renderLabel: (connection: C) => ReactNode;
+        /** Shown beside Disconnect while the account is working. */
+        renderActions?: (connection: C) => ReactNode;
         showFeedSettings?: boolean;
         /** Rendered directly below this section's list, rather than at the bottom of the card. */
         addForm: ReactNode;
@@ -180,46 +183,6 @@ export function AccountFeedSettings({
                     </Button>
                 </form>
             )}
-        </div>
-    );
-}
-
-export function BlueskyReauthForm({
-    connection,
-}: {
-    connection: BlueskyConnection;
-}) {
-    return (
-        <div className="space-y-2">
-            <p className="text-sm text-amber-600">
-                <strong>{connection.handle}</strong> — credentials expired
-            </p>
-            <Form {...bluesky.update.form(connection)}>
-                {({ processing, errors }) => (
-                    <div className="flex items-start gap-2">
-                        <div className="flex-1 space-y-1">
-                            <Label htmlFor={`app_password_${connection.id}`}>
-                                New app password
-                            </Label>
-                            <Input
-                                id={`app_password_${connection.id}`}
-                                name="app_password"
-                                type="password"
-                                placeholder="xxxx-xxxx-xxxx-xxxx"
-                            />
-                            <InputError message={errors.app_password} />
-                        </div>
-                        <Button
-                            type="submit"
-                            disabled={processing}
-                            className="mt-6"
-                        >
-                            Reconnect
-                        </Button>
-                    </div>
-                )}
-            </Form>
-            <DisconnectButton connection={connection} label="Disconnect" />
         </div>
     );
 }
@@ -341,19 +304,22 @@ export function ProviderSection<C extends SocialConnection>({
                                         className="rounded-md border px-3 py-2"
                                     >
                                         {c.auth_failed_at ? (
-                                            <primary.ReauthForm
-                                                connection={c}
-                                            />
+                                            primary.renderReauthForm(c)
                                         ) : (
                                             <div>
                                                 <div className="flex items-center justify-between">
                                                     <p className="text-muted-foreground text-sm">
                                                         {primary.renderLabel(c)}
                                                     </p>
-                                                    <DisconnectButton
-                                                        connection={c}
-                                                        label="Disconnect"
-                                                    />
+                                                    <div className="flex items-start gap-2">
+                                                        {primary.renderActions?.(
+                                                            c,
+                                                        )}
+                                                        <DisconnectButton
+                                                            connection={c}
+                                                            label="Disconnect"
+                                                        />
+                                                    </div>
                                                 </div>
                                                 {primary.showFeedSettings && (
                                                     <AccountFeedSettings

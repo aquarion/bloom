@@ -90,10 +90,12 @@ class BlueskyOAuthController extends Controller
             return $this->connectionStatus(ProviderType::Bluesky, 'connected');
         }
 
+        $status = $account->usesBlueskyOAuth() ? 'reconnected' : 'converted';
+
         // Locked so that a refresh already under way can't put the old sign-in back.
         (new AccountSessionStore($account))->withLock(fn () => $account->update($connection));
 
-        return $this->connectionStatus(ProviderType::Bluesky, 'reconnected');
+        return $this->connectionStatus(ProviderType::Bluesky, $status);
     }
 
     private function startSignIn(string $account): Response

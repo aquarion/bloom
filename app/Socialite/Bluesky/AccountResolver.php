@@ -102,9 +102,13 @@ final readonly class AccountResolver
             throw new BlueskyException('That handle points at more than one account.');
         }
 
-        $did = $records === []
-            ? trim($this->fetch("https://{$handle}/.well-known/atproto-did")->body())
-            : substr($records[0], 4);
+        try {
+            $did = $records === []
+                ? trim($this->fetch("https://{$handle}/.well-known/atproto-did")->body())
+                : substr($records[0], 4);
+        } catch (BlueskyException $exception) {
+            throw new BlueskyException('Could not find a Bluesky account with that handle.', previous: $exception);
+        }
 
         if (preg_match(self::DID, $did) !== 1) {
             throw new BlueskyException('That handle does not point at a Bluesky account.');

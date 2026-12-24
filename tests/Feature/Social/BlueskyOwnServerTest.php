@@ -78,6 +78,19 @@ it('does not contact a server that now points at a private address', function ()
     Http::assertNothingSent();
 });
 
+it('looks up a server\'s address once for a page of posts, then again later', function () {
+    Http::fake();
+    $resolver = $this->mock(HostResolver::class);
+    $resolver->shouldReceive('resolve')->twice()->with('pds.example')->andReturn(['203.0.113.10']);
+    $feeds = app(BlueskyFeedService::class);
+    $account = blueskyAccountOn(OTHER_SERVER);
+
+    $feeds->getHomeTimeline($account);
+    $feeds->getPostThread($account, 'at://did:plc:a/app.bsky.feed.post/x');
+    $this->travel(61)->seconds();
+    $feeds->getPostThread($account, 'at://did:plc:a/app.bsky.feed.post/y');
+});
+
 it('keeps feed lists and details separate for each server', function () {
     Http::fake([
         'pds.example/*' => Http::response(['feeds' => []]),

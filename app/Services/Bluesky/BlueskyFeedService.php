@@ -22,6 +22,8 @@ class BlueskyFeedService implements ProviderFeedSource
     /** For threads and profiles, which posts can be shown without. */
     private const EXTRAS_TIMEOUT = 5;
 
+    private const SAFE_SERVER_TTL = 60; // 1 minute
+
     private const TIMELINE_TTL = 120; // 2 minutes
 
     private const PROFILE_TTL = 86400; // 24 hours
@@ -455,10 +457,14 @@ class BlueskyFeedService implements ProviderFeedSource
 
     /**
      * The address was checked when the account was connected, but its DNS may have changed since.
+     * A good result is kept briefly, because a page of posts takes several requests and a slow
+     * DNS lookup isn't covered by their timeouts.
      */
     private function assertSafe(string $server): void
     {
-        if ($server === self::DEFAULT_SERVER) {
+        $cacheKey = 'bluesky:safe-server:'.md5($server);
+
+        if ($server === self::DEFAULT_SERVER || Cache::has($cacheKey)) {
             return;
         }
 
@@ -467,6 +473,8 @@ class BlueskyFeedService implements ProviderFeedSource
         if ($validator->fails()) {
             throw new ConnectionException("Can't use this account's server: {$validator->errors()->first()}");
         }
+
+        Cache::put($cacheKey, true, self::SAFE_SERVER_TTL);
     }
 
     private function safeUrl(?string $url): string

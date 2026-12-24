@@ -9,6 +9,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DocsController;
 use App\Http\Controllers\FeedAccountController;
 use App\Http\Controllers\FeedController;
+use App\Http\Controllers\Social\BlueskyClientController;
 use App\Http\Controllers\WelcomeController;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Vite;
@@ -48,6 +49,12 @@ Route::get('site.webmanifest', function () {
         'display' => 'standalone',
     ])->header('Content-Type', 'application/manifest+json');
 })->name('manifest.webmanifest');
+
+// Bluesky servers fetch these to check who Bloom is. The first address is Bloom's permanent ID
+// there, so once people have connected, changing it disconnects them all. Bluesky's approval
+// screen shows only the domain when the path is exactly this.
+Route::get('oauth-client-metadata.json', [BlueskyClientController::class, 'metadata'])->name('bluesky.oauth.metadata');
+Route::get('oauth/bluesky/jwks.json', [BlueskyClientController::class, 'jwks'])->name('bluesky.oauth.jwks');
 
 Route::get('docs/{slug}', [DocsController::class, 'show'])->name('docs.show');
 

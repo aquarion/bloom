@@ -7,7 +7,9 @@ use App\Models\SocialAccount;
 use App\Models\User;
 use App\Services\Bluesky\BlueskyFeedService;
 use App\Services\Mastodon\MastodonFeedService;
+use App\Socialite\Bluesky\SessionRevokedException;
 use Carbon\Carbon;
+use Carbon\CarbonInterface;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Collection;
@@ -27,6 +29,11 @@ class FeedAggregator
     // per-request max_execution_time (config/octane.php). Newest posts are checked
     // first, so the cap only ever costs thread-grouping on older items.
     private const MAX_THREAD_LOOKUPS_PER_BATCH = 5;
+
+    // How long one Bluesky account can spend loading before its posts are shown without any
+    // more thread or mention lookups. People choose their own server, and some are slow. Leaves
+    // room under Octane's max_execution_time for a lookup that has already started.
+    private const EXTRAS_DEADLINE_SECONDS = 12;
 
     public function __construct(
         private MastodonFeedService $mastodon,
@@ -103,6 +110,7 @@ class FeedAggregator
         $rawItems = [];
         $threadAccount = null;
         $threadSourceHandle = null;
+        $extrasDeadline = now()->addSeconds(self::EXTRAS_DEADLINE_SECONDS);
 
         try {
             if ($account->feed_type === 'home' && $account->provider === ProviderType::Mastodon) {
@@ -213,7 +221,7 @@ class FeedAggregator
                 $threadSourceHandle = $account->handle;
 
                 if ($mentionsEnabled) {
-                    $normalised = $this->bluesky->resolveMentionProfiles($normalised, $account);
+                    $normalised = $this->bluesky->resolveMentionProfiles($normalised, $account, $extrasDeadline);
                 }
 
                 $nextCursor = $result['cursor'] ?: null;
@@ -245,11 +253,14 @@ class FeedAggregator
                 $threadSourceHandle = $homeAccount->handle;
 
                 if ($mentionsEnabled) {
-                    $normalised = $this->bluesky->resolveMentionProfiles($normalised, $homeAccount);
+                    $normalised = $this->bluesky->resolveMentionProfiles($normalised, $homeAccount, $extrasDeadline);
                 }
 
                 $nextCursor = $result['cursor'] ?: null;
             }
+        } catch (SessionRevokedException) {
+            // The account has already been marked as needing to reconnect, so retrying can't help.
+            return ['posts' => [], 'next_cursor' => null, 'failed' => false];
         } catch (ConnectionException|RequestException $e) {
             Log::warning('Provider request failed for account', [
                 'account_id' => $account->id,
@@ -301,7 +312,7 @@ class FeedAggregator
                 try {
                     $normalised = $account->provider === ProviderType::Mastodon
                         ? $this->attachMastodonThreads($normalised, $rawItems, $threadAccount, $threadHost, $threadSourceHandle, $mentionsEnabled)
-                        : $this->attachBlueskyThreads($normalised, $rawItems, $threadAccount, $threadSourceHandle, $mentionsEnabled);
+                        : $this->attachBlueskyThreads($normalised, $rawItems, $threadAccount, $threadSourceHandle, $mentionsEnabled, $extrasDeadline);
                 } catch (\Throwable $e) {
                     // Thread detection is an enhancement, not core to rendering the feed —
                     // a malformed API response or chain-walking bug here shouldn't take down
@@ -659,7 +670,7 @@ class FeedAggregator
      * @param  array<int, array<string, mixed>>  $normalised
      * @param  array<int, array<string, mixed>>  $feedPosts  Same order/count as $normalised (each a raw {post, reply?, reason?} entry).
      */
-    private function attachBlueskyThreads(array $normalised, array $feedPosts, SocialAccount $contextAccount, ?string $sourceHandle, bool $mentionsEnabled): array
+    private function attachBlueskyThreads(array $normalised, array $feedPosts, SocialAccount $contextAccount, ?string $sourceHandle, bool $mentionsEnabled, CarbonInterface $deadline): array
     {
         $consumedUrls = [];
         $lookupsRemaining = self::MAX_THREAD_LOOKUPS_PER_BATCH;
@@ -672,7 +683,7 @@ class FeedAggregator
                 continue;
             }
 
-            if ($lookupsRemaining <= 0) {
+            if ($lookupsRemaining <= 0 || $deadline->isPast()) {
                 continue;
             }
             $lookupsRemaining--;

@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use RuntimeException;
 
 /**
+ * @property array<string, string|int>|null $oauth_session A BlueskySession, for accounts connected with OAuth.
  * @property-read string|null $feed_name Virtual attribute (see feedName()) — not a DB column.
  */
 class SocialAccount extends Model
@@ -19,11 +20,11 @@ class SocialAccount extends Model
 
     protected $fillable = [
         'user_id', 'provider', 'feed_type', 'instance_url',
-        'access_token', 'token_secret', 'handle',
+        'access_token', 'token_secret', 'oauth_session', 'handle', 'did',
         'auth_failed_at', 'feed_settings',
     ];
 
-    protected $hidden = ['access_token', 'token_secret'];
+    protected $hidden = ['access_token', 'token_secret', 'oauth_session'];
 
     protected $appends = ['feed_name'];
 
@@ -31,6 +32,7 @@ class SocialAccount extends Model
         'provider' => ProviderType::class,
         'access_token' => 'encrypted',  // pragma: allowlist secret
         'token_secret' => 'encrypted',  // pragma: allowlist secret
+        'oauth_session' => 'encrypted:array',
         'auth_failed_at' => 'datetime',
         'feed_settings' => 'array',
     ];
@@ -78,6 +80,53 @@ class SocialAccount extends Model
         }
 
         return ucwords(str_replace(['-', '_'], ' ', $slug));
+    }
+
+    /**
+     * Whether a Bluesky account was connected with OAuth instead of an app password. Stays true
+     * after the sign-in ends, so that Bloom knows how to reconnect it.
+     */
+    public function usesBlueskyOAuth(): bool
+    {
+        return $this->provider === ProviderType::Bluesky && $this->did !== null;
+    }
+
+    /**
+     * The account's permanent ID. App password accounts don't have it stored, but their server
+     * put it in the token it issued.
+     */
+    public function blueskyDid(): ?string
+    {
+        return $this->did ?? self::didFromToken($this->access_token);
+    }
+
+    /**
+     * Only for tokens Bloom got from the account's server, because the signature isn't checked.
+     */
+    public static function didFromToken(#[\SensitiveParameter] ?string $token): ?string
+    {
+        $payload = explode('.', (string) $token)[1] ?? '';
+        $did = json_decode((string) base64_decode(strtr($payload, '-_', '+/')), true)['sub'] ?? null;
+
+        return is_string($did) && str_starts_with($did, 'did:') ? $did : null;
+    }
+
+    /**
+     * Find $user's connection to a Bluesky account. The handle only counts for connections with
+     * no known DID, such as ones restored without their tokens, because handles can change hands.
+     */
+    public static function findBluesky(User $user, string $did, string $handle): ?self
+    {
+        $accounts = $user->socialAccounts()
+            ->where('provider', ProviderType::Bluesky)
+            ->where('feed_type', 'home')
+            ->orderBy('id')
+            ->get();
+
+        return $accounts->firstWhere('did', $did)
+            ?? $accounts->first(fn (self $account): bool => $account->blueskyDid() === $did)
+            ?? $accounts->first(fn (self $account): bool => $account->blueskyDid() === null
+                && strcasecmp((string) $account->handle, $handle) === 0);
     }
 
     /** @return array{provider: string, feed_type: string, instance_url: ?string, handle: ?string} */

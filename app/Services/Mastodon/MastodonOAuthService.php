@@ -2,33 +2,56 @@
 
 namespace App\Services\Mastodon;
 
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
+use Laravel\Socialite\Facades\Socialite;
+use Laravel\Socialite\Two\User;
 
 class MastodonOAuthService
 {
-    private const SCOPES = 'read:statuses read:accounts read:follows';
-
     public function getAuthorizeUrl(string $instance, string $redirectUri): string
     {
         $response = Http::timeout(15)->post("{$instance}/api/v1/apps", [
             'client_name' => 'Bloom',
             'redirect_uris' => $redirectUri,
-            'scopes' => self::SCOPES,
+            'scopes' => implode(' ', MastodonProvider::SCOPES),
             'website' => config('app.url'),
         ])->throw()->json();
 
         $this->storeCredentials($instance, $response['client_id'], $response['client_secret']);
 
-        $state = bin2hex(random_bytes(16));
-        session(['mastodon_oauth_state' => $state]);
+        // A verifier left by an earlier attempt would be sent to a server that never saw its challenge.
+        session()->forget('code_verifier');
 
-        return "{$instance}/oauth/authorize?".http_build_query([
-            'client_id' => $response['client_id'],
-            'redirect_uri' => $redirectUri,
-            'response_type' => 'code',
-            'scope' => self::SCOPES,
-            'state' => $state,
-        ]);
+        $provider = $this->provider($instance, $redirectUri);
+
+        if ($this->supportsPkce($instance)) {
+            $provider->enablePKCE();
+        }
+
+        return $provider->redirect()->getTargetUrl();
+    }
+
+    /**
+     * Finish signing in, using the code and state in the current request.
+     *
+     * @return array{access_token: string, handle: string}
+     */
+    public function completeSignIn(string $instance, string $redirectUri): array
+    {
+        $provider = $this->provider($instance, $redirectUri);
+
+        if (session()->has('code_verifier')) {
+            $provider->enablePKCE();
+        }
+
+        /** @var User $user */
+        $user = $provider->user();
+
+        return [
+            'access_token' => $user->token,
+            'handle' => $user->getNickname(),
+        ];
     }
 
     public function storeCredentials(string $instance, string $clientId, string $clientSecret): void
@@ -47,32 +70,35 @@ class MastodonOAuthService
         ];
     }
 
-    public function exchangeCode(
-        string $instance,
-        string $code,
-        string $clientId,
-        string $clientSecret,
-        string $redirectUri,
-    ): array {
-        $tokenResponse = Http::timeout(15)->post("{$instance}/oauth/token", [
-            'client_id' => $clientId,
-            'client_secret' => $clientSecret,
-            'redirect_uri' => $redirectUri,
-            'grant_type' => 'authorization_code',
-            'code' => $code,
-            'scope' => self::SCOPES,
-        ])->throw()->json();
+    /**
+     * Built by hand because Socialite's configured drivers expect one fixed client, and
+     * Bloom registers a client with each server.
+     */
+    private function provider(string $instance, string $redirectUri): MastodonProvider
+    {
+        /** @var MastodonProvider $provider */
+        $provider = Socialite::buildProvider(MastodonProvider::class, [
+            ...$this->getStoredCredentials($instance),
+            'redirect' => $redirectUri,
+        ]);
 
-        $accountResponse = Http::timeout(15)->withToken($tokenResponse['access_token'])
-            ->get("{$instance}/api/v1/accounts/verify_credentials")
-            ->throw()->json();
+        return $provider->onInstance($instance);
+    }
 
-        $host = parse_url($instance, PHP_URL_HOST)
-            ?: throw new \InvalidArgumentException("Cannot extract host from instance URL: {$instance}");
+    /**
+     * Mastodon 4.3 added both PKCE and the metadata document that advertises it, so a
+     * server without a usable document is treated as not supporting PKCE.
+     */
+    private function supportsPkce(string $instance): bool
+    {
+        try {
+            $response = Http::timeout(5)->get("{$instance}/.well-known/oauth-authorization-server");
+        } catch (ConnectionException) {
+            return false;
+        }
 
-        return [
-            'access_token' => $tokenResponse['access_token'],
-            'handle' => "@{$accountResponse['acct']}@{$host}",
-        ];
+        $methods = $response->successful() ? $response->json('code_challenge_methods_supported') : null;
+
+        return is_array($methods) && in_array('S256', $methods, true);
     }
 }

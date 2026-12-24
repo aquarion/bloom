@@ -46,6 +46,11 @@ class BlueskyController extends Controller
             handle: $result['handle'],
         );
 
+        // The same account may be connected with OAuth, under its own server's address.
+        $did = SocialAccount::didFromToken($result['access_token']);
+        $exists = $exists || ($did !== null
+            && SocialAccount::findBluesky($request->user(), $did, $result['handle']) !== null);
+
         if ($exists) {
             return redirect()->route('connections.edit')
                 ->with('status', 'bluesky-already-connected');
@@ -66,7 +71,7 @@ class BlueskyController extends Controller
     public function update(Request $request, SocialAccount $account)
     {
         Gate::authorize('update', $account);
-        abort_if($account->provider !== ProviderType::Bluesky, 403);
+        abort_if($account->provider !== ProviderType::Bluesky || $account->usesBlueskyOAuth(), 403);
 
         $request->validate(['app_password' => 'required|string']); // pragma: allowlist secret
 
@@ -87,7 +92,7 @@ class BlueskyController extends Controller
             ->with('status', 'bluesky-reconnected');
     }
 
-    private function attemptCreateSession(string $handle, string $appPassword, string $pdsUrl): array
+    private function attemptCreateSession(string $handle, #[\SensitiveParameter] string $appPassword, string $pdsUrl): array
     {
         try {
             return $this->auth->createSession($handle, $appPassword, $pdsUrl);

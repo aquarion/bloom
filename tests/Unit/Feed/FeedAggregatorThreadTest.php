@@ -805,3 +805,54 @@ it('skips mastodon thread detection without throwing when instance_url has no pa
     expect($result['posts'])->toHaveCount(1)
         ->and($result['posts'][0])->not->toHaveKey('thread');
 });
+
+it('shows bluesky posts without threads when the server is slow', function () {
+    $user = User::factory()->create();
+    SocialAccount::factory()->create([
+        'user_id' => $user->id,
+        'provider' => 'bluesky',
+        'handle' => '@me.bsky.social',
+    ]);
+    $post = makeBlueskyFeedPost('head', 'did:plc:author', 'author.bsky.social', 'part one', 1);
+
+    $bluesky = Mockery::mock(BlueskyFeedService::class);
+    $bluesky->shouldReceive('getHomeTimeline')->andReturnUsing(function () use ($post) {
+        $this->travel(13)->seconds();
+
+        return ['posts' => [$post], 'cursor' => null];
+    });
+    $bluesky->shouldReceive('resolveMentionProfiles')->once()
+        ->withArgs(fn ($posts, $account, $deadline) => now()->greaterThan($deadline))
+        ->andReturnArg(0);
+    $bluesky->shouldNotReceive('getPostThread');
+
+    $aggregator = new FeedAggregator(Mockery::mock(MastodonFeedService::class), $bluesky, app(PostNormalizer::class));
+    $result = $aggregator->fetch($user, mentionsEnabled: true);
+
+    expect($result['posts'])->toHaveCount(1);
+});
+
+it('stops looking up bluesky threads once the time is used up', function () {
+    $user = User::factory()->create();
+    SocialAccount::factory()->create([
+        'user_id' => $user->id,
+        'provider' => 'bluesky',
+        'handle' => '@me.bsky.social',
+    ]);
+    $posts = array_map(
+        fn (string $key) => makeBlueskyFeedPost($key, 'did:plc:author', 'author.bsky.social', "post {$key}", 1),
+        ['a', 'b', 'c', 'd'],
+    );
+
+    $bluesky = Mockery::mock(BlueskyFeedService::class);
+    $bluesky->shouldReceive('getHomeTimeline')->andReturn(['posts' => $posts, 'cursor' => null]);
+    $bluesky->shouldReceive('getPostThread')->twice()->andReturnUsing(function () {
+        $this->travel(7)->seconds();
+
+        return null;
+    });
+
+    $aggregator = new FeedAggregator(Mockery::mock(MastodonFeedService::class), $bluesky, app(PostNormalizer::class));
+
+    expect($aggregator->fetch($user)['posts'])->toHaveCount(4);
+});

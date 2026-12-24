@@ -6,6 +6,7 @@ use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
 use App\Http\Controllers\Social\BlueskyController;
 use App\Http\Controllers\Social\BlueskyFeedDiscoveryController;
+use App\Http\Controllers\Social\BlueskyOAuthController;
 use App\Http\Controllers\Social\ConnectionsController;
 use App\Http\Controllers\Social\MastodonController;
 use Illuminate\Http\Request;
@@ -41,6 +42,11 @@ Route::middleware(['auth', 'passkey.exists'])->group(function () {
     // Bluesky app password
     Route::post('auth/bluesky', [BlueskyController::class, 'store'])->name('bluesky.store');
     Route::patch('auth/connections/{account}/bluesky', [BlueskyController::class, 'update'])->name('bluesky.update');
+
+    // Bluesky OAuth
+    Route::post('auth/bluesky/oauth', [BlueskyOAuthController::class, 'redirect'])->name('bluesky.oauth.redirect');
+    Route::get('auth/bluesky/callback', [BlueskyOAuthController::class, 'callback'])->name('bluesky.oauth.callback');
+    Route::post('auth/connections/{account}/bluesky/oauth', [BlueskyOAuthController::class, 'redirectReauth'])->name('bluesky.oauth.reauth');
 
     // Mastodon re-auth (OAuth for an existing account)
     Route::post('auth/connections/{account}/mastodon', [MastodonController::class, 'redirectReauth'])->name('mastodon.reauth');

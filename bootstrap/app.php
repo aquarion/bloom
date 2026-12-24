@@ -37,5 +37,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        // Rejected forms are kept in the session until the next page. Bloom tells people it
+        // doesn't save app passwords, so they can't be part of that.
+        $exceptions->dontFlash('app_password'); // pragma: allowlist secret
     })->create();

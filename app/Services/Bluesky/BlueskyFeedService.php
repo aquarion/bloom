@@ -4,15 +4,25 @@ namespace App\Services\Bluesky;
 
 use App\Contracts\ProviderFeedSource;
 use App\Models\SocialAccount;
+use App\Rules\SafeInstanceUrl;
+use Carbon\CarbonInterface;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Validator;
 
 class BlueskyFeedService implements ProviderFeedSource
 {
-    private const BASE = 'https://bsky.social/xrpc';
+    private const DEFAULT_SERVER = 'https://bsky.social';
+
+    private const TIMEOUT = 10;
+
+    /** For threads and profiles, which posts can be shown without. */
+    private const EXTRAS_TIMEOUT = 5;
+
+    private const SAFE_SERVER_TTL = 60; // 1 minute
 
     private const TIMELINE_TTL = 120; // 2 minutes
 
@@ -37,11 +47,7 @@ class BlueskyFeedService implements ProviderFeedSource
 
         return Cache::tags(["user:{$account->user_id}"])->remember($cacheKey, self::THREAD_TTL, function () use ($account, $uri) {
             try {
-                $response = $this->request($account, fn (string $token) => Http::withToken($token)
-                    ->get(self::BASE.'/app.bsky.feed.getPostThread', ['uri' => $uri])
-                    ->throw()
-                    ->json()
-                );
+                $response = $this->request($account, 'app.bsky.feed.getPostThread', ['uri' => $uri], self::EXTRAS_TIMEOUT);
 
                 $thread = $response['thread'] ?? null;
 
@@ -69,11 +75,7 @@ class BlueskyFeedService implements ProviderFeedSource
         $key = 'bluesky:timeline:'.$account->id.':'.($cursor ?? 'head');
 
         $result = Cache::tags(["user:{$account->user_id}"])->remember($key, self::TIMELINE_TTL, function () use ($account, $params) {
-            $response = $this->request($account, fn (string $token) => Http::withToken($token)
-                ->get(self::BASE.'/app.bsky.feed.getTimeline', $params)
-                ->throw()
-                ->json()
-            );
+            $response = $this->request($account, 'app.bsky.feed.getTimeline', $params);
 
             return [
                 'posts' => $response['feed'] ?? [],
@@ -96,11 +98,7 @@ class BlueskyFeedService implements ProviderFeedSource
         $cacheKey = 'bluesky:feed:'.$account->id.':'.md5($feedUri).':'.($cursor ?? 'head');
 
         $result = Cache::tags(["user:{$account->user_id}"])->remember($cacheKey, self::TIMELINE_TTL, function () use ($account, $params) {
-            $response = $this->request($account, fn (string $token) => Http::withToken($token)
-                ->get(self::BASE.'/app.bsky.feed.getFeed', $params)
-                ->throw()
-                ->json()
-            );
+            $response = $this->request($account, 'app.bsky.feed.getFeed', $params);
 
             return [
                 'posts' => $response['feed'] ?? [],
@@ -125,14 +123,10 @@ class BlueskyFeedService implements ProviderFeedSource
             $params['query'] = $query;
         }
 
-        $cacheKey = 'bluesky:feed-generators:'.md5($query ?? '').':'.$limit;
+        $cacheKey = 'bluesky:feed-generators:'.md5($this->server($account)).':'.md5($query ?? '').':'.$limit;
 
         return Cache::remember($cacheKey, self::DISCOVERY_TTL, function () use ($account, $params) {
-            $response = $this->request($account, fn (string $token) => Http::withToken($token)
-                ->get(self::BASE.'/app.bsky.unspecced.getPopularFeedGenerators', $params)
-                ->throw()
-                ->json()
-            );
+            $response = $this->request($account, 'app.bsky.unspecced.getPopularFeedGenerators', $params);
 
             return array_map(
                 fn (array $view) => $this->mapFeedGeneratorView($view),
@@ -150,7 +144,7 @@ class BlueskyFeedService implements ProviderFeedSource
      */
     public function resolveFeedGenerator(SocialAccount $account, string $feedUri): ?array
     {
-        $cacheKey = 'bluesky:feed-generator:'.md5($feedUri);
+        $cacheKey = 'bluesky:feed-generator:'.md5($this->server($account)).':'.md5($feedUri);
         $sentinel = '__unresolved__';
 
         // Laravel's Cache::get() treats a stored null the same as a cache miss, so a
@@ -162,11 +156,7 @@ class BlueskyFeedService implements ProviderFeedSource
         }
 
         try {
-            $response = $this->request($account, fn (string $token) => Http::withToken($token)
-                ->get(self::BASE.'/app.bsky.feed.getFeedGenerator', ['feed' => $feedUri])
-                ->throw()
-                ->json()
-            );
+            $response = $this->request($account, 'app.bsky.feed.getFeedGenerator', ['feed' => $feedUri]);
         } catch (RequestException|ConnectionException $e) {
             Cache::put($cacheKey, false, 300);
 
@@ -206,8 +196,9 @@ class BlueskyFeedService implements ProviderFeedSource
 
     /**
      * @param  array<int, array<string, mixed>>  $normalisedPosts
+     * @param  CarbonInterface|null  $deadline  After this, only cached profiles are used.
      */
-    public function resolveMentionProfiles(array $normalisedPosts, SocialAccount $account): array
+    public function resolveMentionProfiles(array $normalisedPosts, SocialAccount $account, ?CarbonInterface $deadline = null): array
     {
         $cache = Cache::tags(["user:{$account->user_id}"]);
         $sentinel = '__uncached__';
@@ -238,14 +229,14 @@ class BlueskyFeedService implements ProviderFeedSource
         }
 
         foreach (array_chunk($didsToFetch, 25) as $batch) {
+            if ($deadline?->isPast()) {
+                break;
+            }
+
             try {
                 $actorQuery = implode('&', array_map(fn ($d) => 'actors='.rawurlencode($d), $batch));
 
-                $response = $this->request($account, fn (string $token) => Http::withToken($token)
-                    ->get(self::BASE.'/app.bsky.actor.getProfiles?'.$actorQuery)
-                    ->throw()
-                    ->json()
-                );
+                $response = $this->request($account, 'app.bsky.actor.getProfiles?'.$actorQuery, timeout: self::EXTRAS_TIMEOUT);
 
                 $fetched = [];
                 foreach ($response['profiles'] ?? [] as $profile) {
@@ -369,11 +360,7 @@ class BlueskyFeedService implements ProviderFeedSource
             try {
                 $actorQuery = implode('&', array_map(fn ($d) => 'actors='.rawurlencode($d), $batch));
 
-                $profiles = $this->request($account, fn (string $token) => Http::withToken($token)
-                    ->get(self::BASE.'/app.bsky.actor.getProfiles?'.$actorQuery)
-                    ->throw()
-                    ->json()
-                );
+                $profiles = $this->request($account, 'app.bsky.actor.getProfiles?'.$actorQuery, timeout: self::EXTRAS_TIMEOUT);
 
                 $fetched = [];
                 foreach ($profiles['profiles'] ?? [] as $profile) {
@@ -415,8 +402,17 @@ class BlueskyFeedService implements ProviderFeedSource
         }, $feedPosts);
     }
 
-    private function request(SocialAccount $account, callable $call): array
+    private function request(SocialAccount $account, string $endpoint, array $params = [], int $timeout = self::TIMEOUT): array
     {
+        $server = $this->server($account);
+        $this->assertSafe($server);
+
+        $call = fn (string $token): array => Http::timeout($timeout)
+            ->withToken($token)
+            ->get("{$server}/xrpc/{$endpoint}", $params ?: null)
+            ->throw()
+            ->json() ?? [];
+
         try {
             $result = $call($account->access_token);
 
@@ -434,7 +430,7 @@ class BlueskyFeedService implements ProviderFeedSource
             try {
                 $tokens = $this->auth->refreshSession(
                     $account->token_secret,
-                    $account->instance_url ?? 'https://bsky.social',
+                    $server,
                 );
             } catch (RequestException $refreshException) {
                 // 4xx means credentials are gone (expired/revoked), not a transient error
@@ -452,6 +448,33 @@ class BlueskyFeedService implements ProviderFeedSource
 
             return $call($tokens['access_token']);
         }
+    }
+
+    private function server(SocialAccount $account): string
+    {
+        return rtrim($account->instance_url ?: self::DEFAULT_SERVER, '/');
+    }
+
+    /**
+     * The address was checked when the account was connected, but its DNS may have changed since.
+     * A good result is kept briefly, because a page of posts takes several requests and a slow
+     * DNS lookup isn't covered by their timeouts.
+     */
+    private function assertSafe(string $server): void
+    {
+        $cacheKey = 'bluesky:safe-server:'.md5($server);
+
+        if ($server === self::DEFAULT_SERVER || Cache::has($cacheKey)) {
+            return;
+        }
+
+        $validator = Validator::make(['server' => $server], ['server' => [new SafeInstanceUrl]]);
+
+        if ($validator->fails()) {
+            throw new ConnectionException("Can't use this account's server: {$validator->errors()->first()}");
+        }
+
+        Cache::put($cacheKey, true, self::SAFE_SERVER_TTL);
     }
 
     private function safeUrl(?string $url): string

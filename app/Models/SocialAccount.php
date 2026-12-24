@@ -91,6 +91,44 @@ class SocialAccount extends Model
         return $this->provider === ProviderType::Bluesky && $this->did !== null;
     }
 
+    /**
+     * The account's permanent ID. App password accounts don't have it stored, but their server
+     * put it in the token it issued.
+     */
+    public function blueskyDid(): ?string
+    {
+        return $this->did ?? self::didFromToken($this->access_token);
+    }
+
+    /**
+     * Only for tokens Bloom got from the account's server, because the signature isn't checked.
+     */
+    public static function didFromToken(#[\SensitiveParameter] ?string $token): ?string
+    {
+        $payload = explode('.', (string) $token)[1] ?? '';
+        $did = json_decode((string) base64_decode(strtr($payload, '-_', '+/')), true)['sub'] ?? null;
+
+        return is_string($did) && str_starts_with($did, 'did:') ? $did : null;
+    }
+
+    /**
+     * Find $user's connection to a Bluesky account. The handle only counts for connections with
+     * no known DID, such as ones restored without their tokens, because handles can change hands.
+     */
+    public static function findBluesky(User $user, string $did, string $handle): ?self
+    {
+        $accounts = $user->socialAccounts()
+            ->where('provider', ProviderType::Bluesky)
+            ->where('feed_type', 'home')
+            ->orderBy('id')
+            ->get();
+
+        return $accounts->firstWhere('did', $did)
+            ?? $accounts->first(fn (self $account): bool => $account->blueskyDid() === $did)
+            ?? $accounts->first(fn (self $account): bool => $account->blueskyDid() === null
+                && strcasecmp((string) $account->handle, $handle) === 0);
+    }
+
     /** @return array{provider: string, feed_type: string, instance_url: ?string, handle: ?string} */
     public function toArchive(): array
     {

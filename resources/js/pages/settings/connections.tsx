@@ -69,6 +69,14 @@ const STATUS_MESSAGES: Record<
         tone: 'warning',
         text: 'That Bluesky account is already connected.',
     },
+    'bluesky-cancelled': {
+        tone: 'warning',
+        text: 'Bluesky sign-in cancelled. Nothing was changed.',
+    },
+    'bluesky-sign-in-failed': {
+        tone: 'warning',
+        text: "Couldn't finish signing in to Bluesky. Please try again.",
+    },
     'bluesky-feed-added': {
         tone: 'success',
         text: 'Bluesky algorithmic feed added.',

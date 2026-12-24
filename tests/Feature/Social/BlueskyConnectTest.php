@@ -75,6 +75,13 @@ it('explains when the account\'s server is down', function () {
     ($this->start)()->assertSessionHasErrors('handle');
 });
 
+it('explains when this copy of Bloom has no key for OAuth', function () {
+    config(['services.bluesky.oauth_private_key' => null]);
+
+    ($this->start)()->assertSessionHasErrors('handle');
+    $this->get('/auth/bluesky/callback')->assertSessionHas('status', 'bluesky-sign-in-failed');
+});
+
 it('adds nothing when someone cancels', function () {
     $approved = $this->server->approve(($this->start)()->headers->get('Location'));
 

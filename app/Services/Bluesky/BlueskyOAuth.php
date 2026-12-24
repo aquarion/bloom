@@ -31,6 +31,14 @@ class BlueskyOAuth
 
     public function __construct(private AccountResolver $resolver) {}
 
+    /**
+     * Each copy of Bloom needs its own key, so one without a key can only use app passwords.
+     */
+    public function isConfigured(): bool
+    {
+        return filled(config('services.bluesky.oauth_private_key'));
+    }
+
     public function config(): ClientConfig
     {
         $key = base64_decode((string) config('services.bluesky.oauth_private_key'), true);

@@ -45,6 +45,10 @@ class BlueskyOAuthController extends Controller
 
     public function callback(Request $request): RedirectResponse
     {
+        if (! $this->oauth->isConfigured()) {
+            return $this->connectionStatus(ProviderType::Bluesky, 'sign-in-failed');
+        }
+
         try {
             $session = $this->finishSignIn(fn (): BlueskySession => $this->oauth->provider()->user()->session);
 
@@ -94,6 +98,12 @@ class BlueskyOAuthController extends Controller
 
     private function startSignIn(string $account): Response
     {
+        if (! $this->oauth->isConfigured()) {
+            throw ValidationException::withMessages([
+                'handle' => 'Signing in with Bluesky isn\'t set up here. Use an app password instead.',
+            ]);
+        }
+
         try {
             $url = $this->oauth->provider()->forAccount($account)->redirect()->getTargetUrl();
         } catch (BlueskyException $exception) {

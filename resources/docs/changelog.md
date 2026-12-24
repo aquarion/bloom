@@ -1,9 +1,16 @@
 ---
 title: Changelog
-last_updated: "2026-12-23"
+last_updated: "2026-12-24"
 ---
 
 Notable changes to the Bloom application, newest first.
+
+## 2026-12-24 — Milestone 1.19
+
+- **Connect Bluesky without an app password** — enter your handle, approve Bloom on your own Bluesky server, and you're connected. It works with accounts on other servers as well as bsky.social. You can still use an app password if you prefer.
+- **Convert to OAuth** — Bluesky accounts already connected with an app password have a new button in Connected accounts that moves them over. Your feeds and settings stay as they are, and you can delete the app password in Bluesky afterwards.
+- **Clearer about what we store** — the form for adding a Bluesky account now says what Bloom keeps, and the Privacy Policy covers the new way of connecting. See Legal Changes for the details.
+- **Fixed** — Bluesky accounts on servers other than bsky.social didn't load, because Bloom always asked bsky.social for their posts.
 
 ## 2026-12-23 — Milestone 1.18
 

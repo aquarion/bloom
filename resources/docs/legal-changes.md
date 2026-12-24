@@ -11,7 +11,7 @@ Privacy Policy updated because you can now connect a Bluesky account by approvin
 
 - your Bluesky account's permanent ID and server address, which we store
 - the private key we store to sign requests for accounts connected this way
-- what happens to an app password, which we have never kept
+- what happens to an app password, which we send to your server once and don't keep
 - Bluesky's account directory, which we use to find your server
 
 ## 2026-12-23 — Inactive account archiving and third parties

@@ -7,6 +7,7 @@ use App\Models\SocialAccount;
 use App\Models\User;
 use App\Services\Bluesky\BlueskyFeedService;
 use App\Services\Mastodon\MastodonFeedService;
+use App\Socialite\Bluesky\SessionRevokedException;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Http\Client\ConnectionException;
@@ -257,6 +258,9 @@ class FeedAggregator
 
                 $nextCursor = $result['cursor'] ?: null;
             }
+        } catch (SessionRevokedException) {
+            // The account has already been marked as needing to reconnect, so retrying can't help.
+            return ['posts' => [], 'next_cursor' => null, 'failed' => false];
         } catch (ConnectionException|RequestException $e) {
             Log::warning('Provider request failed for account', [
                 'account_id' => $account->id,

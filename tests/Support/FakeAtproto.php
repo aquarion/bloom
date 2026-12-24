@@ -38,6 +38,15 @@ class FakeAtproto
     /** Makes the token endpoint answer with this status and no OAuth error. */
     public ?int $tokenStatus = null;
 
+    /** Makes the account's server answer reads with this status. */
+    public ?int $readStatus = null;
+
+    /** @var array<string, array<string, mixed>> Answers to reads, by method. */
+    public array $reads = ['app.bsky.feed.getTimeline' => ['feed' => [['post' => ['uri' => 'at://post']]]]];
+
+    /** @var array<int, string> Query strings of successful reads. */
+    public array $readQueries = [];
+
     /** Makes the revocation endpoint answer with this status. */
     public ?int $revocationStatus = null;
 
@@ -110,6 +119,10 @@ class FakeAtproto
         $this->requested[] = Str::before($request->url(), '?');
         JWT::$timestamp = now()->timestamp;
 
+        if (Str::startsWith($request->url(), "{$this->pds}/xrpc/")) {
+            return $this->read($request);
+        }
+
         return match (Str::before($request->url(), '?')) {
             "https://{$this->handle}/.well-known/atproto-did" => Http::response($this->did),
             "https://plc.directory/{$this->did}" => Http::response([
@@ -135,7 +148,6 @@ class FakeAtproto
             "{$this->issuer}/oauth/par" => $this->signed($request, $this->par(...)),
             "{$this->issuer}/oauth/token" => $this->signed($request, $this->token(...)),
             "{$this->issuer}/oauth/revoke" => $this->signed($request, $this->revoke(...)),
-            "{$this->pds}/xrpc/app.bsky.feed.getTimeline" => $this->timeline($request),
             default => Http::response([], 404),
         };
     }
@@ -219,7 +231,7 @@ class FakeAtproto
         return $this->reply([]);
     }
 
-    private function timeline(Request $request): PromiseInterface
+    private function read(Request $request): PromiseInterface
     {
         [$thumbprint, $nonce, $ath] = $this->checkProof($request);
 
@@ -239,7 +251,15 @@ class FakeAtproto
 
         Assert::assertSame(JWT::urlsafeB64Encode(hash('sha256', $token, true)), $ath);
 
-        return $this->reply(['feed' => [['post' => ['uri' => 'at://post']]]]);
+        $method = Str::before(Str::after($request->url(), '/xrpc/'), '?');
+
+        if ($this->readStatus !== null || ! isset($this->reads[$method])) {
+            return $this->reply([], $this->readStatus ?? 404);
+        }
+
+        $this->readQueries[] = Str::after($request->url(), '?');
+
+        return $this->reply($this->reads[$method]);
     }
 
     private function issueTokens(string $thumbprint): PromiseInterface

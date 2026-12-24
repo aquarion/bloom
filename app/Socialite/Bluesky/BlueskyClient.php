@@ -24,8 +24,9 @@ final readonly class BlueskyClient
      * Call a read endpoint on the account's own server. HTTP errors are returned, not thrown.
      *
      * @param  array<string, mixed>  $query
+     * @param  int  $timeout  In seconds, for each attempt.
      */
-    public function get(string $method, array $query = []): Response
+    public function get(string $method, array $query = [], int $timeout = 15): Response
     {
         $session = $this->session();
 
@@ -33,10 +34,10 @@ final readonly class BlueskyClient
             $session = $this->refresh($session);
         }
 
-        $response = $this->send($session, $method, $query);
+        $response = $this->send($session, $method, $query, $timeout);
 
         return $this->tokenWasRejected($response)
-            ? $this->send($this->refresh($session), $method, $query)
+            ? $this->send($this->refresh($session), $method, $query, $timeout)
             : $response;
     }
 
@@ -116,7 +117,7 @@ final readonly class BlueskyClient
     /**
      * @param  array<string, mixed>  $query
      */
-    private function send(BlueskySession $session, string $method, array $query): Response
+    private function send(BlueskySession $session, string $method, array $query, int $timeout): Response
     {
         $this->resolver->assertSafe($session->pds);
 
@@ -125,6 +126,7 @@ final readonly class BlueskyClient
             "{$session->pds}/xrpc/{$method}",
             $query,
             $session->accessToken,
+            $timeout,
         );
     }
 

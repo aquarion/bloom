@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Social;
 use App\Http\Controllers\Controller;
 use App\Models\SocialAccount;
 use App\Services\Bluesky\BlueskyFeedService;
+use App\Socialite\Bluesky\SessionRevokedException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Request;
@@ -24,7 +25,7 @@ class BlueskyFeedDiscoveryController extends Controller
 
         try {
             $popularFeeds = $this->feeds->searchFeedGenerators($homeAccount, null, 6);
-        } catch (RequestException|ConnectionException $exception) {
+        } catch (RequestException|ConnectionException|SessionRevokedException $exception) {
             // People can still paste a feed's URL.
             report($exception);
             $popularFeeds = [];

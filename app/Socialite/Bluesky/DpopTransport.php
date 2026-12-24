@@ -38,10 +38,12 @@ final class DpopTransport
         string $url,
         array $query,
         #[\SensitiveParameter] string $accessToken,
+        int $timeout = self::TIMEOUT,
     ): Response {
         return self::send($key, 'GET', $url, $accessToken, fn (PendingRequest $http) => $http
+            ->timeout($timeout)
             ->withToken($accessToken, 'DPoP')
-            ->get($url, $query));
+            ->get($url, AtprotoQuery::encode($query)));
     }
 
     /**

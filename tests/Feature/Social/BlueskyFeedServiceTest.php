@@ -33,7 +33,7 @@ it('returns the timeline on a successful request', function () {
         ]),
     ]);
 
-    $service = new BlueskyFeedService(new BlueskyAuthService);
+    $service = app(BlueskyFeedService::class);
     $result = $service->getHomeTimeline($account);
 
     expect($result['posts'])->toHaveCount(1)
@@ -60,7 +60,7 @@ it('refreshes the token and retries when the access token is expired', function 
             ->push(['feed' => [['post' => ['uri' => 'at://did/app.bsky.feed.post/abc', 'record' => []]]], 'cursor' => null]),
     ]);
 
-    $service = new BlueskyFeedService(new BlueskyAuthService);
+    $service = app(BlueskyFeedService::class);
     $result = $service->getHomeTimeline($account);
 
     expect($result['posts'])->toHaveCount(1);
@@ -96,7 +96,7 @@ it('enriches post authors with banner from getProfiles', function () {
         ]),
     ]);
 
-    $service = new BlueskyFeedService(new BlueskyAuthService);
+    $service = app(BlueskyFeedService::class);
     $result = $service->getHomeTimeline($account);
 
     expect($result['posts'][0]['post']['author']['banner'])->toBe('https://cdn.bsky.app/banner.jpg');
@@ -130,7 +130,7 @@ it('caches profile banners for 24 hours and avoids re-fetching', function () {
         ]),
     ]);
 
-    $service = new BlueskyFeedService(new BlueskyAuthService);
+    $service = app(BlueskyFeedService::class);
     $service->getHomeTimeline($account);
     $service->getHomeTimeline($account);
 
@@ -165,7 +165,7 @@ it('skips profile fetch for authors that already have a banner', function () {
         'bsky.social/xrpc/app.bsky.actor.getProfiles*' => Http::response(['profiles' => []]),
     ]);
 
-    $service = new BlueskyFeedService(new BlueskyAuthService);
+    $service = app(BlueskyFeedService::class);
     $result = $service->getHomeTimeline($account);
 
     Http::assertNotSent(fn ($request) => str_contains($request->url(), 'getProfiles'));
@@ -196,7 +196,7 @@ it('handles getProfiles failure gracefully and returns posts without banners', f
         'bsky.social/xrpc/app.bsky.actor.getProfiles*' => Http::response(['error' => 'ServerError'], 500),
     ]);
 
-    $service = new BlueskyFeedService(new BlueskyAuthService);
+    $service = app(BlueskyFeedService::class);
     $result = $service->getHomeTimeline($account);
 
     expect($result['posts'])->toHaveCount(1)
@@ -220,7 +220,7 @@ it('does not retry on non-expiry errors', function () {
         ),
     ]);
 
-    $service = new BlueskyFeedService(new BlueskyAuthService);
+    $service = app(BlueskyFeedService::class);
 
     expect(fn () => $service->getHomeTimeline($account))
         ->toThrow(RequestException::class);
@@ -246,7 +246,7 @@ it('sets auth_failed_at when the refresh token is rejected', function () {
         ),
     ]);
 
-    $service = new BlueskyFeedService(new BlueskyAuthService);
+    $service = app(BlueskyFeedService::class);
 
     expect(fn () => $service->getHomeTimeline($account))
         ->toThrow(RequestException::class);
@@ -275,7 +275,7 @@ it('clears auth_failed_at on successful token refresh', function () {
             ->push(['feed' => [['post' => ['uri' => 'at://did/app.bsky.feed.post/abc', 'record' => []]]], 'cursor' => null]),
     ]);
 
-    $service = new BlueskyFeedService(new BlueskyAuthService);
+    $service = app(BlueskyFeedService::class);
     $service->getHomeTimeline($account);
 
     expect($account->fresh()->auth_failed_at)->toBeNull();
@@ -301,7 +301,7 @@ it('returns the thread view post on a successful getPostThread request', functio
         ]),
     ]);
 
-    $service = new BlueskyFeedService(new BlueskyAuthService);
+    $service = app(BlueskyFeedService::class);
     $result = $service->getPostThread($account, 'at://did:plc:abc/app.bsky.feed.post/xyz');
 
     expect($result['post']['uri'])->toBe('at://did:plc:abc/app.bsky.feed.post/xyz');
@@ -323,7 +323,7 @@ it('returns null from getPostThread when the thread node is not a threadViewPost
         ]),
     ]);
 
-    $service = new BlueskyFeedService(new BlueskyAuthService);
+    $service = app(BlueskyFeedService::class);
 
     expect($service->getPostThread($account, 'at://did:plc:abc/app.bsky.feed.post/missing'))->toBeNull();
 });
@@ -342,7 +342,7 @@ it('returns null from getPostThread on a request failure', function () {
         'bsky.social/xrpc/app.bsky.feed.getPostThread*' => Http::response(['error' => 'NotFound'], 400),
     ]);
 
-    $service = new BlueskyFeedService(new BlueskyAuthService);
+    $service = app(BlueskyFeedService::class);
 
     expect($service->getPostThread($account, 'at://did:plc:abc/app.bsky.feed.post/xyz'))->toBeNull();
 });
@@ -363,7 +363,7 @@ it('caches getPostThread results per user', function () {
             ->push(['thread' => ['$type' => 'app.bsky.feed.defs#threadViewPost', 'post' => ['uri' => 'second'], 'replies' => []]]),
     ]);
 
-    $service = new BlueskyFeedService(new BlueskyAuthService);
+    $service = app(BlueskyFeedService::class);
     $service->getPostThread($account, 'at://did:plc:abc/app.bsky.feed.post/xyz');
     $second = $service->getPostThread($account, 'at://did:plc:abc/app.bsky.feed.post/xyz');
 
@@ -397,7 +397,7 @@ it('resolves chip_mentions placeholder profile_url dids into real handle/avatar/
         ],
     ];
 
-    $service = new BlueskyFeedService(new BlueskyAuthService);
+    $service = app(BlueskyFeedService::class);
     $resolved = $service->resolveMentionProfiles($posts, $account);
 
     expect($resolved[0]['chip_mentions'][0]['handle'])->toBe('@alice.bsky.social')
@@ -428,7 +428,7 @@ it('falls back to a navigable bsky.app URL when chip_mentions resolution finds n
         ],
     ];
 
-    $service = new BlueskyFeedService(new BlueskyAuthService);
+    $service = app(BlueskyFeedService::class);
     $resolved = $service->resolveMentionProfiles($posts, $account);
 
     $mention = $resolved[0]['chip_mentions'][0];
@@ -461,7 +461,7 @@ it('falls back to a navigable bsky.app URL when the getProfiles request throws',
         ],
     ];
 
-    $service = new BlueskyFeedService(new BlueskyAuthService);
+    $service = app(BlueskyFeedService::class);
     $resolved = $service->resolveMentionProfiles($posts, $account);
 
     $mention = $resolved[0]['chip_mentions'][0];
@@ -497,7 +497,7 @@ it('strips unsafe avatar URL schemes when resolving chip_mentions', function () 
         ],
     ];
 
-    $service = new BlueskyFeedService(new BlueskyAuthService);
+    $service = app(BlueskyFeedService::class);
     $resolved = $service->resolveMentionProfiles($posts, $account);
 
     expect($resolved[0]['chip_mentions'][0]['avatar'])->toBe('');
@@ -516,7 +516,7 @@ it('leaves chip_mentions with no placeholder dids untouched', function () {
 
     $posts = [['id' => 'p1', 'chip_mentions' => []]];
 
-    $service = new BlueskyFeedService(new BlueskyAuthService);
+    $service = app(BlueskyFeedService::class);
     $resolved = $service->resolveMentionProfiles($posts, $account);
 
     expect($resolved)->toBe($posts);
@@ -560,7 +560,7 @@ it('resolves chip_mentions nested inside reply_to and quoted_post', function () 
         ],
     ];
 
-    $service = new BlueskyFeedService(new BlueskyAuthService);
+    $service = app(BlueskyFeedService::class);
     $resolved = $service->resolveMentionProfiles($posts, $account);
 
     expect($resolved[0]['reply_to']['chip_mentions'][0]['handle'])->toBe('@alice.bsky.social')
@@ -601,7 +601,7 @@ it('does not crash when reply_to and quoted_post are null', function () {
         ],
     ];
 
-    $service = new BlueskyFeedService(new BlueskyAuthService);
+    $service = app(BlueskyFeedService::class);
     $resolved = $service->resolveMentionProfiles($posts, $account);
 
     expect($resolved[0]['chip_mentions'][0]['handle'])->toBe('@alice.bsky.social')
@@ -636,7 +636,7 @@ it('calls getFeed with the correct feed uri and returns posts and cursor', funct
         ->with($account)
         ->andReturn('test-token');
 
-    $service = new BlueskyFeedService($auth);
+    $service = app(BlueskyFeedService::class, ['auth' => $auth]);
     $result = $service->getFeed($account, 'at://did:plc:test/app.bsky.feed.generator/whats-hot', 20);
 
     expect($result['posts'])->toHaveCount(1)
@@ -670,7 +670,7 @@ it('searches popular feed generators and maps their fields', function () {
         ]),
     ]);
 
-    $service = new BlueskyFeedService(new BlueskyAuthService);
+    $service = app(BlueskyFeedService::class);
     $results = $service->searchFeedGenerators($account, 'news', 5);
 
     expect($results)->toHaveCount(1)
@@ -702,7 +702,7 @@ it('caches feed generator search results', function () {
         'bsky.social/xrpc/app.bsky.unspecced.getPopularFeedGenerators*' => Http::response(['feeds' => []]),
     ]);
 
-    $service = new BlueskyFeedService(new BlueskyAuthService);
+    $service = app(BlueskyFeedService::class);
     $service->searchFeedGenerators($account, null, 6);
     $service->searchFeedGenerators($account, null, 6);
 
@@ -731,7 +731,7 @@ it('resolves a single feed generator by uri', function () {
         ]),
     ]);
 
-    $service = new BlueskyFeedService(new BlueskyAuthService);
+    $service = app(BlueskyFeedService::class);
     $resolved = $service->resolveFeedGenerator($account, 'at://did:plc:test/app.bsky.feed.generator/whats-hot');
 
     expect($resolved)->not->toBeNull()
@@ -753,7 +753,7 @@ it('returns null when a feed generator cannot be resolved', function () {
         'bsky.social/xrpc/app.bsky.feed.getFeedGenerator*' => Http::response(['error' => 'NotFound'], 400),
     ]);
 
-    $service = new BlueskyFeedService(new BlueskyAuthService);
+    $service = app(BlueskyFeedService::class);
     $resolved = $service->resolveFeedGenerator($account, 'at://did:plc:missing/app.bsky.feed.generator/nope');
 
     expect($resolved)->toBeNull();
@@ -775,7 +775,7 @@ it('returns null instead of throwing when the feed generator lookup cannot conne
         },
     ]);
 
-    $service = new BlueskyFeedService(new BlueskyAuthService);
+    $service = app(BlueskyFeedService::class);
     $resolved = $service->resolveFeedGenerator($account, 'at://did:plc:test/app.bsky.feed.generator/whats-hot');
 
     expect($resolved)->toBeNull();
@@ -803,7 +803,7 @@ it('treats an empty displayName as an unresolved feed generator', function () {
         ]),
     ]);
 
-    $service = new BlueskyFeedService(new BlueskyAuthService);
+    $service = app(BlueskyFeedService::class);
     $resolved = $service->resolveFeedGenerator($account, 'at://did:plc:test/app.bsky.feed.generator/whats-hot');
 
     expect($resolved)->toBeNull();

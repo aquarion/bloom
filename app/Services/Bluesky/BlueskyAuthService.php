@@ -10,7 +10,7 @@ class BlueskyAuthService
 
     private const TIMEOUT = 10;
 
-    public function createSession(string $identifier, string $appPassword, string $pdsUrl = self::DEFAULT_PDS): array
+    public function createSession(string $identifier, #[\SensitiveParameter] string $appPassword, string $pdsUrl = self::DEFAULT_PDS): array
     {
         $response = Http::timeout(self::TIMEOUT)->post(rtrim($pdsUrl, '/').'/xrpc/com.atproto.server.createSession', [
             'identifier' => $identifier,

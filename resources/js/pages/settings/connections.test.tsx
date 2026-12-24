@@ -446,6 +446,9 @@ describe('Connections', () => {
             await user.click(screen.getByText('Use an app password instead'));
 
             expect(screen.getByLabelText('App Password')).toBeInTheDocument();
+            expect(
+                screen.getByText(/app password isn't saved by Bloom/),
+            ).toBeInTheDocument();
             expect(formFor('Connect Bluesky')).toHaveAttribute(
                 'action',
                 '/auth/bluesky',
@@ -492,6 +495,9 @@ describe('Connections', () => {
             await user.click(row.getByText('Use an app password instead'));
 
             expect(row.getByLabelText('New app password')).toBeInTheDocument();
+            expect(
+                row.getByText(/app password isn't saved by Bloom/),
+            ).toBeInTheDocument();
             expect(formFor('Reconnect')).toHaveAttribute(
                 'action',
                 '/auth/connections/12/bluesky',
@@ -521,5 +527,23 @@ describe('Connections', () => {
         expect(
             screen.queryByText('Sign in with Bluesky instead'),
         ).not.toBeInTheDocument();
+    });
+
+    it('explains when an OAuth account cannot be reconnected because OAuth is not set up', () => {
+        render(
+            <Connections
+                connections={[
+                    makeBlueskyConnection({
+                        uses_oauth: true,
+                        auth_failed_at: '2024-01-01',
+                    }),
+                ]}
+            />,
+        );
+
+        expect(
+            screen.getByText(/Bluesky sign-in isn't set up/),
+        ).toBeInTheDocument();
+        expect(screen.queryByText('Reconnect')).not.toBeInTheDocument();
     });
 });

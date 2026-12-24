@@ -33,6 +33,14 @@ function MethodToggle({
     );
 }
 
+function AppPasswordNote() {
+    return (
+        <p className="text-muted-foreground text-xs">
+            Your app password isn't saved by Bloom after we get permission.
+        </p>
+    );
+}
+
 function HandleField({ error }: { error?: string }) {
     return (
         <div className="space-y-1">
@@ -85,6 +93,7 @@ function AddWithAppPasswordForm() {
                             Generate one at Settings &rarr; Privacy and Security
                             &rarr; App Passwords in Bluesky.
                         </p>
+                        <AppPasswordNote />
                     </div>
                     <div className="space-y-1">
                         <Label htmlFor="pds_url">
@@ -114,7 +123,8 @@ export function BlueskyAddForm({
 }: {
     oauthAvailable: boolean;
 }) {
-    const [usingAppPassword, setUsingAppPassword] = useState(!oauthAvailable);
+    const [prefersAppPassword, setPrefersAppPassword] = useState(false);
+    const usingAppPassword = !oauthAvailable || prefersAppPassword;
 
     return (
         <div className="bg-muted/50 space-y-3 rounded-md border p-4">
@@ -129,7 +139,9 @@ export function BlueskyAddForm({
             {oauthAvailable && (
                 <MethodToggle
                     usingAppPassword={usingAppPassword}
-                    onToggle={() => setUsingAppPassword((using) => !using)}
+                    onToggle={() =>
+                        setPrefersAppPassword((prefers) => !prefers)
+                    }
                 />
             )}
         </div>
@@ -186,9 +198,9 @@ export function BlueskyReauthForm({
     oauthAvailable: boolean;
 }) {
     const usesOAuth = connection.uses_oauth ?? false;
-    const [usingAppPassword, setUsingAppPassword] = useState(
-        !oauthAvailable && !usesOAuth,
-    );
+    const [prefersAppPassword, setPrefersAppPassword] = useState(false);
+    const usingAppPassword =
+        !usesOAuth && (!oauthAvailable || prefersAppPassword);
 
     return (
         <div className="space-y-2">
@@ -197,7 +209,7 @@ export function BlueskyReauthForm({
                     <strong>{connection.handle}</strong> — credentials expired
                 </p>
                 <div className="flex items-start gap-2">
-                    {!usingAppPassword && (
+                    {oauthAvailable && !usingAppPassword && (
                         <OAuthButton
                             connection={connection}
                             label="Reconnect"
@@ -209,6 +221,12 @@ export function BlueskyReauthForm({
                     />
                 </div>
             </div>
+            {usesOAuth && !oauthAvailable && (
+                <p className="text-muted-foreground text-xs">
+                    Bluesky sign-in isn't set up on this copy of Bloom, so this
+                    account can't be reconnected.
+                </p>
+            )}
             {usingAppPassword && (
                 <Form {...bluesky.update.form(connection)}>
                     {({ processing, errors }) => (
@@ -226,6 +244,7 @@ export function BlueskyReauthForm({
                                     placeholder="xxxx-xxxx-xxxx-xxxx"
                                 />
                                 <InputError message={errors.app_password} />
+                                <AppPasswordNote />
                             </div>
                             <Button
                                 type="submit"
@@ -241,7 +260,9 @@ export function BlueskyReauthForm({
             {oauthAvailable && !usesOAuth && (
                 <MethodToggle
                     usingAppPassword={usingAppPassword}
-                    onToggle={() => setUsingAppPassword((using) => !using)}
+                    onToggle={() =>
+                        setPrefersAppPassword((prefers) => !prefers)
+                    }
                 />
             )}
         </div>

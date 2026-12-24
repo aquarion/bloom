@@ -74,6 +74,14 @@ it('says when nobody has that handle', function () {
         ->assertSessionHasErrors(['handle' => 'Could not find a Bluesky account with that handle.']);
 });
 
+it('does not blame the handle when its site is down', function () {
+    Http::swap(new Factory);
+    Http::fake(['nobody.example/*' => Http::response('', 503)]);
+
+    $this->post('/auth/bluesky/oauth', ['handle' => 'nobody.example'])
+        ->assertSessionHasErrors(['handle' => 'nobody.example answered with 503.']);
+});
+
 it('tells the connections page which accounts use OAuth', function (?string $key, bool $available) {
     ($this->connect)();
     ($this->appPasswordAccount)(['handle' => '@bob.example'], 'did:plc:bob');

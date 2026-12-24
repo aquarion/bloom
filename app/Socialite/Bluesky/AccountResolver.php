@@ -107,7 +107,10 @@ final readonly class AccountResolver
                 ? trim($this->fetch("https://{$handle}/.well-known/atproto-did")->body())
                 : substr($records[0], 4);
         } catch (BlueskyException $exception) {
-            throw new BlueskyException('Could not find a Bluesky account with that handle.', previous: $exception);
+            // Only an answer that there's nothing there means nobody has the handle.
+            throw $exception->getCode() >= 400 && $exception->getCode() < 500
+                ? new BlueskyException('Could not find a Bluesky account with that handle.', previous: $exception)
+                : $exception;
         }
 
         if (preg_match(self::DID, $did) !== 1) {
@@ -190,7 +193,10 @@ final readonly class AccountResolver
         }
 
         if ($response->status() !== 200) {
-            throw new BlueskyException(parse_url($url, PHP_URL_HOST)." answered with {$response->status()}.");
+            throw new BlueskyException(
+                parse_url($url, PHP_URL_HOST)." answered with {$response->status()}.",
+                $response->status(),
+            );
         }
 
         return $response;

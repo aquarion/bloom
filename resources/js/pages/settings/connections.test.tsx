@@ -84,6 +84,10 @@ vi.mock('@/routes/bluesky/oauth', () => ({
     },
 }));
 
+vi.mock('@/routes/docs', () => ({
+    show: (page: string) => ({ url: `/docs/${page}` }),
+}));
+
 vi.mock('@/routes/mastodon', () => ({
     default: {
         redirect: {
@@ -546,4 +550,23 @@ describe('Connections', () => {
         ).toBeInTheDocument();
         expect(screen.queryByText('Reconnect')).not.toBeInTheDocument();
     });
+
+    it.each([true, false])(
+        'says what Bloom stores for a bluesky account, with OAuth available: %s',
+        (available) => {
+            render(
+                <Connections
+                    connections={[]}
+                    blueskyOAuthAvailable={available}
+                />,
+            );
+
+            expect(
+                screen.getByText(/Bloom stores your handle, account ID/),
+            ).toBeInTheDocument();
+            expect(
+                screen.getByRole('link', { name: 'Privacy Policy' }),
+            ).toHaveAttribute('href', '/docs/privacy');
+        },
+    );
 });

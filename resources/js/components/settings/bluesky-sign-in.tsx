@@ -3,11 +3,13 @@ import { useState } from 'react';
 import InputError from '@/components/input-error';
 import type { BlueskyConnection } from '@/components/settings/provider-section';
 import { DisconnectButton } from '@/components/settings/provider-section';
+import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import bluesky from '@/routes/bluesky';
 import blueskyOAuth from '@/routes/bluesky/oauth';
+import { show as docsShow } from '@/routes/docs';
 
 /**
  * Switches between signing in on the account's own server, and an app password. A copy of
@@ -37,6 +39,17 @@ function AppPasswordNote() {
     return (
         <p className="text-muted-foreground text-xs">
             Your app password isn't saved by Bloom after we get permission.
+        </p>
+    );
+}
+
+function StoredDataNote() {
+    return (
+        <p className="text-muted-foreground text-xs">
+            Bloom stores your handle, account ID and server address, and the
+            encrypted credentials it needs to read your feed. They're deleted
+            when you disconnect the account. See the{' '}
+            <TextLink href={docsShow('privacy')}>Privacy Policy</TextLink>.
         </p>
     );
 }
@@ -136,6 +149,7 @@ export function BlueskyAddForm({
             ) : (
                 <AddWithOAuthForm />
             )}
+            <StoredDataNote />
             {oauthAvailable && (
                 <MethodToggle
                     usingAppPassword={usingAppPassword}

@@ -6,10 +6,14 @@ use App\Contracts\HostResolver;
 use App\Enums\Role;
 use App\Models\Passkey;
 use App\Models\User;
+use App\Services\Bluesky\ServerCheck;
 use App\Services\Dns\DnsHostResolver;
 use App\Services\Feed\FeedDemoFixtures;
+use App\Socialite\Bluesky\AccountResolver;
+use App\Socialite\Bluesky\BlueskyException;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Events\DiagnosingHealth;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -29,6 +33,15 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(HostResolver::class, DnsHostResolver::class);
+
+        // Every server an account points at gets the same checks as one typed in by hand.
+        $this->app->bind(AccountResolver::class, fn (): AccountResolver => new AccountResolver(function (string $url): void {
+            try {
+                app(ServerCheck::class)->assertSafe($url);
+            } catch (ConnectionException $exception) {
+                throw new BlueskyException($exception->getMessage(), previous: $exception);
+            }
+        }));
     }
 
     /**

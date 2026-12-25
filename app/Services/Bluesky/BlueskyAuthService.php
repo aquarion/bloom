@@ -8,9 +8,11 @@ class BlueskyAuthService
 {
     private const DEFAULT_PDS = 'https://bsky.social';
 
-    public function createSession(string $identifier, string $appPassword, string $pdsUrl = self::DEFAULT_PDS): array
+    private const TIMEOUT = 10;
+
+    public function createSession(string $identifier, #[\SensitiveParameter] string $appPassword, string $pdsUrl = self::DEFAULT_PDS): array
     {
-        $response = Http::post(rtrim($pdsUrl, '/').'/xrpc/com.atproto.server.createSession', [
+        $response = Http::timeout(self::TIMEOUT)->post(rtrim($pdsUrl, '/').'/xrpc/com.atproto.server.createSession', [
             'identifier' => $identifier,
             'password' => $appPassword,
         ])->throw()->json();
@@ -24,7 +26,7 @@ class BlueskyAuthService
 
     public function refreshSession(string $refreshToken, string $pdsUrl = self::DEFAULT_PDS): array
     {
-        $response = Http::withToken($refreshToken)
+        $response = Http::timeout(self::TIMEOUT)->withToken($refreshToken)
             ->send('POST', rtrim($pdsUrl, '/').'/xrpc/com.atproto.server.refreshSession')
             ->throw()
             ->json();

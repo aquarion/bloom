@@ -325,3 +325,14 @@ it('returns 403 when reauth target is not a bluesky account', function () {
 
     $response->assertForbidden();
 });
+
+it('does not keep the app password in the session when it is rejected', function () {
+    Http::fake(['bsky.social/*' => Http::response(['error' => 'AuthenticationRequired'], 401)]);
+    $user = User::factory()->withPasskey()->create();
+
+    $this->actingAs($user)
+        ->post('/auth/bluesky', ['handle' => 'alice.bsky.social', 'app_password' => 'secret-app-password']) // pragma: allowlist secret
+        ->assertSessionHasErrors('app_password');
+
+    expect(json_encode(session()->all()))->toContain('alice.bsky.social')->not->toContain('secret-app-password');
+});

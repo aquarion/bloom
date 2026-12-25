@@ -168,7 +168,9 @@ export default function BlueskyFeeds({
                     </p>
                     {listedFeeds.length === 0 ? (
                         <p className="text-muted-foreground text-sm">
-                            No feeds found.
+                            {results !== null
+                                ? 'No feeds found.'
+                                : "Your server didn't list any popular feeds. You can still search, or paste a feed URL below."}
                         </p>
                     ) : (
                         <ul className="space-y-2">

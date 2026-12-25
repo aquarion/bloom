@@ -93,7 +93,9 @@ describe('BlueskyFeeds', () => {
     it('shows an empty state when there are no popular feeds', () => {
         render(<BlueskyFeeds popularFeeds={[]} />);
 
-        expect(screen.getByText('No feeds found.')).toBeInTheDocument();
+        expect(
+            screen.getByText(/Your server didn't list any popular feeds/),
+        ).toBeInTheDocument();
     });
 
     it('submits the add-feed form with the feed uri', () => {

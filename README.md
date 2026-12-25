@@ -88,7 +88,11 @@ Enter your instance URL (e.g. `https://fosstodon.org`) on the Manage Accounts pa
 
 ### Bluesky
 
-Enter your handle and an [app password](https://bsky.app/settings/app-passwords) (not your main password). App passwords can be created in Bluesky's settings.
+Enter your handle on the Manage Accounts page. You'll be asked to approve Bloom on your own Bluesky server, then returned automatically. This works for accounts on any server that supports OAuth, not only bsky.social.
+
+This needs a key for your copy of Bloom. Create one with `php artisan bluesky:oauth-key` and add it to `.env`. Bloom also has to be reachable at a public `https://` address, because Bluesky servers fetch its details from there.
+
+You can use an [app password](https://bsky.app/settings/app-passwords) (not your main password) instead. Without a key, that's the only option. Accounts connected with an app password have a "Convert to OAuth" button, which keeps their feeds and settings.
 
 ## Running tests
 

@@ -104,17 +104,13 @@ it('returns a validation error when the instance is unreachable', function () {
 it('saves a new mastodon account on callback', function () {
     $user = User::factory()->withPasskey()->create();
     $service = Mockery::mock(MastodonOAuthService::class);
-    $service->shouldReceive('getStoredCredentials')
-        ->once()
-        ->with('https://fosstodon.org')
-        ->andReturn(['client_id' => 'cid', 'client_secret' => 'csecret']);
-    $service->shouldReceive('exchangeCode')
+    $service->shouldReceive('completeSignIn')
         ->once()
         ->andReturn(['access_token' => 'tok', 'handle' => '@testuser@fosstodon.org']);
     $this->app->instance(MastodonOAuthService::class, $service);
 
     $response = $this->actingAs($user)
-        ->withSession(['mastodon_instance' => 'https://fosstodon.org', 'mastodon_oauth_state' => 'teststate'])
+        ->withSession(['mastodon_instance' => 'https://fosstodon.org'])
         ->get('/auth/mastodon/callback?code=authcode&state=teststate');
 
     $response->assertRedirect(route('connections.edit'));
@@ -138,12 +134,11 @@ it('allows connecting a second mastodon account on a different instance', functi
     ]);
 
     $service = Mockery::mock(MastodonOAuthService::class);
-    $service->shouldReceive('getStoredCredentials')->andReturn(['client_id' => 'cid', 'client_secret' => 'csecret']);
-    $service->shouldReceive('exchangeCode')->andReturn(['access_token' => 'tok', 'handle' => '@alice@mastodon.social']);
+    $service->shouldReceive('completeSignIn')->andReturn(['access_token' => 'tok', 'handle' => '@alice@mastodon.social']);
     $this->app->instance(MastodonOAuthService::class, $service);
 
     $response = $this->actingAs($user)
-        ->withSession(['mastodon_instance' => 'https://mastodon.social', 'mastodon_oauth_state' => 'state'])
+        ->withSession(['mastodon_instance' => 'https://mastodon.social'])
         ->get('/auth/mastodon/callback?code=code&state=state');
 
     $response->assertSessionHas('status', 'mastodon-connected');
@@ -160,13 +155,12 @@ it('allows connecting accounts with the same handle on different instances', fun
     ]);
 
     $service = Mockery::mock(MastodonOAuthService::class);
-    $service->shouldReceive('getStoredCredentials')->andReturn(['client_id' => 'cid', 'client_secret' => 'csecret']);
-    $service->shouldReceive('exchangeCode')->andReturn(['access_token' => 'tok', 'handle' => '@alice@fosstodon.org']);
+    $service->shouldReceive('completeSignIn')->andReturn(['access_token' => 'tok', 'handle' => '@alice@fosstodon.org']);
     $this->app->instance(MastodonOAuthService::class, $service);
 
     // Different instance, same handle — should succeed
     $response = $this->actingAs($user)
-        ->withSession(['mastodon_instance' => 'https://social.coop', 'mastodon_oauth_state' => 'state'])
+        ->withSession(['mastodon_instance' => 'https://social.coop'])
         ->get('/auth/mastodon/callback?code=code&state=state');
 
     $response->assertSessionHas('status', 'mastodon-connected');
@@ -183,12 +177,11 @@ it('redirects with mastodon-already-connected for a duplicate instance and handl
     ]);
 
     $service = Mockery::mock(MastodonOAuthService::class);
-    $service->shouldReceive('getStoredCredentials')->andReturn(['client_id' => 'cid', 'client_secret' => 'csecret']);
-    $service->shouldReceive('exchangeCode')->andReturn(['access_token' => 'tok', 'handle' => '@alice@fosstodon.org']);
+    $service->shouldReceive('completeSignIn')->andReturn(['access_token' => 'tok', 'handle' => '@alice@fosstodon.org']);
     $this->app->instance(MastodonOAuthService::class, $service);
 
     $response = $this->actingAs($user)
-        ->withSession(['mastodon_instance' => 'https://fosstodon.org', 'mastodon_oauth_state' => 'state'])
+        ->withSession(['mastodon_instance' => 'https://fosstodon.org'])
         ->get('/auth/mastodon/callback?code=code&state=state');
 
     $response->assertSessionHas('status', 'mastodon-already-connected');
@@ -341,16 +334,13 @@ it('updates the existing mastodon account on reauth callback', function () {
     ]);
 
     $service = Mockery::mock(MastodonOAuthService::class);
-    $service->shouldReceive('getStoredCredentials')
-        ->andReturn(['client_id' => 'cid', 'client_secret' => 'csecret']);
-    $service->shouldReceive('exchangeCode')
+    $service->shouldReceive('completeSignIn')
         ->andReturn(['access_token' => 'new-token', 'handle' => '@alice@fosstodon.org']);
     $this->app->instance(MastodonOAuthService::class, $service);
 
     $response = $this->actingAs($user)
         ->withSession([
             'mastodon_instance' => 'https://fosstodon.org',
-            'mastodon_oauth_state' => 'state',
             'mastodon_reauth_account_id' => $account->id,
         ])
         ->get('/auth/mastodon/callback?code=code&state=state');
@@ -375,9 +365,7 @@ it('does not update a reauth account when the instance does not match the callba
     ]);
 
     $service = Mockery::mock(MastodonOAuthService::class);
-    $service->shouldReceive('getStoredCredentials')
-        ->andReturn(['client_id' => 'cid', 'client_secret' => 'csecret']);
-    $service->shouldReceive('exchangeCode')
+    $service->shouldReceive('completeSignIn')
         ->andReturn(['access_token' => 'new-token', 'handle' => '@alice@different.social']);
     $this->app->instance(MastodonOAuthService::class, $service);
 
@@ -385,7 +373,6 @@ it('does not update a reauth account when the instance does not match the callba
     $response = $this->actingAs($user)
         ->withSession([
             'mastodon_instance' => 'https://different.social',
-            'mastodon_oauth_state' => 'state',
             'mastodon_reauth_account_id' => $account->id,
         ])
         ->get('/auth/mastodon/callback?code=code&state=state');
@@ -433,4 +420,44 @@ it('returns 403 when mastodon reauth target is not a mastodon account', function
         ->post("/auth/connections/{$account->id}/mastodon");
 
     $response->assertForbidden();
+});
+
+it('rejects a callback whose state does not match', function (array $session) {
+    $user = User::factory()->withPasskey()->create();
+    Http::fake();
+
+    $this->actingAs($user)
+        ->withSession(['mastodon_instance' => 'https://fosstodon.org', ...$session])
+        ->get('/auth/mastodon/callback?code=authcode&state=forged')
+        ->assertStatus(422);
+
+    Http::assertNothingSent();
+    $this->assertDatabaseCount('social_accounts', 0);
+})->with([
+    'different state' => [['state' => 'expected']],
+    'no state stored' => [[]],
+    'expired session' => [['mastodon_instance' => null]],
+]);
+
+it('passes the stored PKCE verifier to the server once', function () {
+    $user = User::factory()->withPasskey()->create();
+    Http::fake([
+        'fosstodon.org/oauth/token' => Http::response(['access_token' => 'tok']),
+        'fosstodon.org/api/v1/accounts/verify_credentials' => Http::response(['acct' => 'testuser']),
+    ]);
+
+    $this->actingAs($user)
+        ->withSession([
+            'mastodon_instance' => 'https://fosstodon.org',
+            'state' => 'state',
+            'code_verifier' => 'the-verifier',
+            'mastodon_client_id_https://fosstodon.org' => 'cid',
+            'mastodon_client_secret_https://fosstodon.org' => 'csecret',
+        ])
+        ->get('/auth/mastodon/callback?code=authcode&state=state')
+        ->assertSessionHas('status', 'mastodon-connected')
+        ->assertSessionMissing('code_verifier');
+
+    Http::assertSent(fn ($request) => str_ends_with($request->url(), '/oauth/token')
+        && str_contains($request->body(), 'code_verifier=the-verifier'));
 });

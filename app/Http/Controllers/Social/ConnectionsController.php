@@ -6,7 +6,9 @@ use App\Enums\ProviderType;
 use App\Http\Controllers\Controller;
 use App\Models\SocialAccount;
 use App\Rules\SafeInstanceUrl;
+use App\Services\Bluesky\AccountSessionStore;
 use App\Services\Bluesky\BlueskyFeedService;
+use App\Services\Bluesky\BlueskyOAuth;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -14,7 +16,7 @@ use Inertia\Inertia;
 
 class ConnectionsController extends Controller
 {
-    public function __construct(private BlueskyFeedService $feeds) {}
+    public function __construct(private BlueskyFeedService $feeds, private BlueskyOAuth $oauth) {}
 
     public function edit(Request $request)
     {
@@ -25,10 +27,12 @@ class ConnectionsController extends Controller
             ->first();
 
         $connections = $request->user()->socialAccounts()
-            ->select('id', 'provider', 'feed_type', 'handle', 'instance_url', 'auth_failed_at', 'feed_settings')
+            ->select('id', 'provider', 'feed_type', 'handle', 'instance_url', 'auth_failed_at', 'feed_settings', 'did')
+            // Otherwise converting an account can move it, because the database sorts by server.
+            ->orderBy('id')
             ->get()
             ->map(function (SocialAccount $account) use ($homeAccount) {
-                $attributes = $account->toArray();
+                $attributes = [...$account->makeHidden('did')->toArray(), 'uses_oauth' => $account->usesBlueskyOAuth()];
 
                 if ($account->feed_type !== 'bluesky_feed' || $homeAccount === null) {
                     return $attributes;
@@ -49,6 +53,7 @@ class ConnectionsController extends Controller
 
         return Inertia::render('settings/connections', [
             'connections' => $connections,
+            'blueskyOAuthAvailable' => $this->oauth->isConfigured(),
             'status' => $request->session()->get('status'),
         ]);
     }
@@ -134,6 +139,11 @@ class ConnectionsController extends Controller
         Gate::authorize('delete', $account);
 
         $provider = $account->provider->value;
+
+        if ($account->oauth_session !== null) {
+            // Whatever goes wrong here, someone who wants to disconnect should be able to.
+            rescue(fn () => $this->oauth->client(new AccountSessionStore($account))->revoke());
+        }
 
         $account->delete();
 

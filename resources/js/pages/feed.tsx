@@ -9,6 +9,7 @@ import { CwStateProvider } from '@/hooks/useCwState';
 import { useFeedQueue } from '@/hooks/useFeedQueue';
 import { useFeedTransition } from '@/hooks/useFeedTransition';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
+import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 import { useWakeLock } from '@/hooks/useWakeLock';
 import { registerFeedDebug, setupDebugWindow } from '@/lib/debug';
 import { cn } from '@/lib/utils';
@@ -41,7 +42,7 @@ export default function Feed(props: {
     sensitiveMediaBehavior: 'skip' | 'blur' | 'show';
     cwAuthorWhitelist: string[];
     cwLabelWhitelist: CwCategory[];
-    reduceMotion: boolean;
+    reduceMotion: boolean | null;
 }) {
     return (
         <CwStateProvider
@@ -59,14 +60,14 @@ function FeedView({
     debugEnabled,
     cwBehavior,
     sensitiveMediaBehavior,
-    reduceMotion,
+    reduceMotion: reduceMotionPreference,
 }: {
     accounts: { id: number }[];
     feedBufferSize: number;
     debugEnabled: boolean;
     cwBehavior: 'skip' | 'blur' | 'show';
     sensitiveMediaBehavior: 'skip' | 'blur' | 'show';
-    reduceMotion: boolean;
+    reduceMotion: boolean | null;
 }) {
     const {
         current,
@@ -84,6 +85,8 @@ function FeedView({
         sensitiveMediaBehavior,
         bufferSize: feedBufferSize,
     });
+    const deviceReducesMotion = usePrefersReducedMotion();
+    const reduceMotion = reduceMotionPreference ?? deviceReducesMotion;
     const [paused, setPaused] = useState(false);
     const [showHelp, setShowHelp] = useState(false);
     const [panelOpen, setPanelOpen] = useState(false);

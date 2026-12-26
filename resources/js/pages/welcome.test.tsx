@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { gsap } from 'gsap';
 import type { ReactNode } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 import { trackEvent } from '@/lib/matomo';
 import type { Post } from '@/types/post';
@@ -36,7 +36,7 @@ vi.mock('gsap', () => ({
 }));
 
 vi.mock('@/hooks/usePrefersReducedMotion', () => ({
-    usePrefersReducedMotion: vi.fn(() => false),
+    usePrefersReducedMotion: vi.fn(),
 }));
 
 vi.mock('@/lib/matomo', () => ({
@@ -109,6 +109,10 @@ const makePost = (id: string): Post => ({
 });
 
 describe('Welcome', () => {
+    beforeEach(() => {
+        vi.mocked(usePrefersReducedMotion).mockReturnValue(false);
+    });
+
     it('tracks a signup-click event when the sign up link is clicked', () => {
         render(<Welcome initialPosts={[makePost('1')]} canRegister />);
 

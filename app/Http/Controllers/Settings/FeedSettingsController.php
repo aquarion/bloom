@@ -43,7 +43,7 @@ class FeedSettingsController extends Controller
         $prefs['cw_behavior'] = $validated['cw_behavior'];
         $prefs['sensitive_media_behavior'] = $validated['sensitive_media_behavior'];
         $prefs['cw_label_whitelist'] = $validated['cw_label_whitelist'] ?? [];
-        $prefs['reduce_motion'] = $validated['reduce_motion'] ?? false;
+        $prefs['reduce_motion'] = $validated['reduce_motion'] ?? null;
         if (array_key_exists('cw_author_whitelist', $validated)) {
             $prefs['cw_author_whitelist'] = $validated['cw_author_whitelist'] ?? [];
         }

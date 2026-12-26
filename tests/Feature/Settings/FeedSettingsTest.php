@@ -38,10 +38,8 @@ it('updates user feed preferences', function () {
         ->and($user->getPreference('reduce_motion'))->toBeTrue();
 });
 
-it('defaults reduce_motion to false when omitted', function () {
-    $user = User::factory()->withPasskey()->create([
-        'feed_preferences' => ['reduce_motion' => true],
-    ]);
+it('keeps reduce_motion as chosen, or null when the user has not chosen', function (?bool $choice) {
+    $user = User::factory()->withPasskey()->create();
 
     $this->actingAs($user)->put(route('feed.settings.update'), [
         'max_age_days' => 14,
@@ -50,11 +48,12 @@ it('defaults reduce_motion to false when omitted', function () {
         'sensitive_media_behavior' => 'show',
         'cw_label_whitelist' => [],
         'cw_author_whitelist' => [],
-    ]);
+        'reduce_motion' => $choice,
+    ])->assertSessionHasNoErrors();
 
     $user->refresh();
-    expect($user->getPreference('reduce_motion'))->toBeFalse();
-});
+    expect($user->getPreference('reduce_motion'))->toBe($choice);
+})->with(['not chosen' => null, 'off' => false, 'on' => true]);
 
 it('rejects a non-boolean reduce_motion value', function () {
     $user = User::factory()->withPasskey()->create();

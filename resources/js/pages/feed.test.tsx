@@ -8,6 +8,8 @@ import {
 import axios from 'axios';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { PostContent } from '@/components/feed/PostContent';
+import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 import type { CwCategory, Post } from '@/types/post';
 import Feed from './feed';
 
@@ -54,6 +56,9 @@ vi.mock('@/hooks/useWakeLock', () => ({
         isActive: false,
         toggle: vi.fn(),
     }),
+}));
+vi.mock('@/hooks/usePrefersReducedMotion', () => ({
+    usePrefersReducedMotion: vi.fn(),
 }));
 vi.mock('@/lib/debug', () => ({
     registerFeedDebug: vi.fn(),
@@ -110,9 +115,33 @@ const defaultProps = {
 
 beforeEach(() => {
     vi.mocked(axios.get).mockReset();
+    vi.mocked(usePrefersReducedMotion).mockReturnValue(false);
 });
 
 describe('Feed', () => {
+    it.each([
+        { preference: null, device: true, expected: true },
+        { preference: null, device: false, expected: false },
+        { preference: false, device: true, expected: false },
+        { preference: true, device: false, expected: true },
+    ])(
+        'sets reduceMotion=$expected when the preference is $preference and the device setting is $device',
+        async ({ preference, device, expected }) => {
+            vi.mocked(usePrefersReducedMotion).mockReturnValue(device);
+            vi.mocked(PostContent).mockClear();
+            vi.mocked(axios.get).mockResolvedValue({
+                data: { posts: [makePost('1')], next_cursor: null },
+            });
+
+            render(<Feed {...defaultProps} reduceMotion={preference} />);
+
+            await waitFor(() => expect(PostContent).toHaveBeenCalled());
+            expect(vi.mocked(PostContent).mock.lastCall?.[0]).toMatchObject({
+                reduceMotion: expected,
+            });
+        },
+    );
+
     it('shows loading progress before any account has responded', () => {
         vi.mocked(axios.get).mockReturnValue(new Promise(() => {}));
 

@@ -153,7 +153,7 @@ function WelcomeView({
                     and captions capped so a photo, its caption and a link card fit in what's left. */}
                 <div
                     ref={contentRef}
-                    className="absolute inset-x-0 top-52 bottom-34 z-10 [--post-image-max-height:max(10rem,calc(100vh-34.5rem))] **:data-[slot=post-caption]:line-clamp-3 sm:bottom-30"
+                    className="absolute inset-x-0 top-52 bottom-48 z-10 [--post-image-max-height:max(8rem,calc(100vh-38rem))] **:data-[slot=post-caption]:line-clamp-3 sm:bottom-36 sm:[--post-image-max-height:max(10rem,calc(100vh-36rem))]"
                 >
                     {/* Keyed so an image post doesn't inherit the previous one's carousel position.
                         Image posts time themselves (one turn per image) and advance directly. */}
@@ -234,6 +234,18 @@ function WelcomeView({
                             {current.feed_name}’s.
                         </p>
                     )}
+
+                    <p className="pointer-events-auto px-4 pb-2 text-center text-xs text-balance text-white/70">
+                        Bloom is a product of{' '}
+                        <a
+                            href="https://istic.co"
+                            className="underline hover:text-white"
+                        >
+                            Istic co
+                        </a>
+                        , and basic access will remain free, with possible
+                        premium subscription features in the future.
+                    </p>
 
                     <div className="pointer-events-auto flex justify-center gap-4 pb-2 text-xs text-white/40">
                         <Link

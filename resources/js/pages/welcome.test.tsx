@@ -141,6 +141,17 @@ describe('Welcome', () => {
         ).toBeInTheDocument();
     });
 
+    it('says who makes Bloom and what it costs', () => {
+        render(<Welcome initialPosts={[makePost('1')]} />);
+
+        const maker = screen.getByRole('link', { name: 'Istic co' });
+
+        expect(maker).toHaveAttribute('href', 'https://istic.co');
+        expect(maker.closest('p')).toHaveTextContent(
+            'Bloom is a product of Istic co, and basic access will remain free, with possible premium subscription features in the future.',
+        );
+    });
+
     it('does not credit a server when a post has none', () => {
         render(<Welcome initialPosts={[makePost('1')]} />);
 

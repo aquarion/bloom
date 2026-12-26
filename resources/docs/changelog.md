@@ -9,6 +9,7 @@ Notable changes to the Bloom application, newest first.
 
 - **Sign-up mentions passkeys sooner** — the sign-up form now says that you'll set up a passkey next, and warns you if your browser doesn't support them.
 - **Less motion on the front page** — if your device is set to reduce motion, posts on the front page now fade in and out instead of zooming, blurring and flying in. Your own feed does the same, unless you've already saved your Feed settings or you change Reduce motion there.
+- **Who makes Bloom, and what it costs** — the front page now says who Bloom is a product of, and that basic access will remain free.
 
 ## 2026-12-26 — Milestone 1.19.1
 

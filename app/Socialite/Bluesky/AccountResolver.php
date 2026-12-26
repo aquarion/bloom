@@ -15,9 +15,9 @@ use Illuminate\Support\Facades\Http;
  */
 final readonly class AccountResolver
 {
-    private const HANDLE = '/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$/';
+    private const HANDLE = '/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$/D';
 
-    private const DID = '/^did:(plc:[a-z0-9]+|web:([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*)$/';
+    private const DID = '/^did:(plc:[a-z0-9]+|web:([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*)$/D';
 
     private const TIMEOUT = 10;
 
@@ -26,6 +26,14 @@ final readonly class AccountResolver
      * @param  (Closure(string): array<int, string>)|null  $lookupTxt  Returns a name's DNS TXT records.
      */
     public function __construct(private Closure $assertSafeUrl, private ?Closure $lookupTxt = null) {}
+
+    /**
+     * Whether this is written like a lowercase handle or a DID. It doesn't check that the account exists.
+     */
+    public static function isHandleOrDid(string $account): bool
+    {
+        return preg_match(self::HANDLE, $account) === 1 || preg_match(self::DID, $account) === 1;
+    }
 
     /**
      * @param  string  $account  A handle, with or without the @, or a DID.

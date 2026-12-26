@@ -233,11 +233,7 @@ class FeedAggregator
                     return ['posts' => [], 'next_cursor' => null];
                 }
 
-                $homeAccount = $user->socialAccounts
-                    ->where('provider', 'bluesky')
-                    ->where('feed_type', 'home')
-                    ->sortBy('id')
-                    ->first();
+                $homeAccount = $account->feedReader($user->socialAccounts);
 
                 if ($homeAccount === null) {
                     Log::warning('bluesky_feed account has no associated home account', ['account_id' => $account->id]);

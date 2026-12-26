@@ -146,20 +146,32 @@ class BlueskyFeedService implements ProviderFeedSource
     public function resolveFeedGenerator(SocialAccount $account, string $feedUri): ?array
     {
         $cacheKey = 'bluesky:feed-generator:'.md5($this->server($account)).':'.md5($feedUri);
-        $sentinel = '__unresolved__';
+        // Failures are kept per account, because one account's sign-in ending shouldn't stop
+        // another on the same server from finding the feed.
+        $failedKey = "bluesky:feed-generator-failed:{$account->id}:".md5($feedUri);
 
-        // Laravel's Cache::get() treats a stored null the same as a cache miss, so a
-        // "not found" result is cached as false (never a valid return value here)
-        // rather than null — otherwise the negative-cache would never take effect.
-        $cached = Cache::get($cacheKey, $sentinel);
-        if ($cached !== $sentinel) {
-            return $cached === false ? null : $cached;
+        $cached = Cache::get($cacheKey);
+        if (is_array($cached)) {
+            return $cached;
+        }
+
+        if (Cache::has($failedKey)) {
+            return null;
         }
 
         try {
-            $response = $this->request($account, 'app.bsky.feed.getFeedGenerator', ['feed' => $feedUri]);
+            $uriWithDid = $this->withAuthorDid($account, $feedUri);
+            $response = $uriWithDid === null
+                ? []
+                : $this->request($account, 'app.bsky.feed.getFeedGenerator', ['feed' => $uriWithDid]);
         } catch (RequestException|ConnectionException|SessionRevokedException $e) {
-            Cache::put($cacheKey, false, 300);
+            Log::warning('Failed to look up a Bluesky feed', [
+                'account_id' => $account->id,
+                'uri' => $feedUri,
+                'exception' => $e::class,
+                'error' => $e->getMessage(),
+            ]);
+            Cache::put($failedKey, true, 300);
 
             return null;
         }
@@ -174,9 +186,32 @@ class BlueskyFeedService implements ProviderFeedSource
             $resolved = null;
         }
 
-        Cache::put($cacheKey, $resolved ?? false, $resolved ? self::FEED_GENERATOR_TTL : 300);
+        if ($resolved === null) {
+            Cache::put($failedKey, true, 300);
+        } else {
+            Cache::put($cacheKey, $resolved, self::FEED_GENERATOR_TTL);
+        }
 
         return $resolved;
+    }
+
+    /**
+     * Servers answer with an error when a feed's author is given by handle instead of DID.
+     *
+     * @return string|null Null if nobody has that handle.
+     */
+    private function withAuthorDid(SocialAccount $account, string $feedUri): ?string
+    {
+        $author = explode('/', $feedUri)[2] ?? '';
+
+        if (str_starts_with($author, 'did:')) {
+            return $feedUri;
+        }
+
+        $response = $this->request($account, 'app.bsky.actor.getProfiles', ['actors' => [$author]]);
+        $did = $response['profiles'][0]['did'] ?? null;
+
+        return is_string($did) ? FeedLink::atUri($did, basename($feedUri)) : null;
     }
 
     /**

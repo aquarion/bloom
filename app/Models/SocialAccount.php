@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Collection;
 use RuntimeException;
 
 /**
@@ -183,6 +184,22 @@ class SocialAccount extends Model
             ->when($instanceUrl !== null, fn ($query) => $query->where('instance_url', $instanceUrl))
             ->when($handle !== null, fn ($query) => $query->where('handle', $handle))
             ->exists();
+    }
+
+    /**
+     * The connected account that reads this algorithmic feed: the one that found it when it was
+     * added, because other servers might not know it. Otherwise, the oldest.
+     *
+     * @param  Collection<int, self>  $accounts  The same person's accounts.
+     */
+    public function feedReader(Collection $accounts): ?self
+    {
+        $homeAccounts = $accounts
+            ->where('provider', ProviderType::Bluesky)
+            ->where('feed_type', 'home')
+            ->sortBy('id');
+
+        return $homeAccounts->firstWhere('id', $this->getPreference('reader_id')) ?? $homeAccounts->first();
     }
 
     /**

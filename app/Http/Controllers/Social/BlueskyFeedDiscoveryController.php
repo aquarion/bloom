@@ -47,9 +47,19 @@ class BlueskyFeedDiscoveryController extends Controller
             'q' => 'nullable|string|max:100',
         ]);
 
-        return response()->json([
-            'feeds' => $this->feeds->searchFeedGenerators($homeAccount, $validated['q'] ?? null, 10),
-        ]);
+        try {
+            $feeds = $this->feeds->searchFeedGenerators($homeAccount, $validated['q'] ?? null, 10);
+        } catch (RequestException|ConnectionException|SessionRevokedException $exception) {
+            report($exception);
+
+            return response()->json([
+                'error' => $homeAccount->auth_failed_at !== null
+                    ? 'Your Bluesky sign-in has ended. Reconnect it in Connected accounts to search for feeds.'
+                    : "Your Bluesky server couldn't run that search. Try again in a few minutes.",
+            ], 503);
+        }
+
+        return response()->json(['feeds' => $feeds]);
     }
 
     private function homeAccount(Request $request): ?SocialAccount

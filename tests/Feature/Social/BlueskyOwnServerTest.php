@@ -94,15 +94,15 @@ it('looks up a server\'s address once for a page of posts, then again later', fu
 it('keeps feed lists and details separate for each server', function () {
     Http::fake([
         'pds.example/*' => Http::response(['feeds' => []]),
-        'bsky.social/*getPopularFeedGenerators*' => Http::response(['feeds' => [['uri' => 'at://feed', 'displayName' => 'Cats']]]),
-        'bsky.social/*getFeedGenerator*' => Http::response(['view' => ['uri' => 'at://feed', 'displayName' => 'Cats']]),
+        'bsky.social/*getPopularFeedGenerators*' => Http::response(['feeds' => [['uri' => 'at://did:plc:a/app.bsky.feed.generator/cats', 'displayName' => 'Cats']]]),
+        'bsky.social/*getFeedGenerator*' => Http::response(['view' => ['uri' => 'at://did:plc:a/app.bsky.feed.generator/cats', 'displayName' => 'Cats']]),
     ]);
     $feeds = app(BlueskyFeedService::class);
 
     expect($feeds->searchFeedGenerators(blueskyAccountOn(OTHER_SERVER), null))->toBe([])
         ->and($feeds->searchFeedGenerators(blueskyAccountOn('https://bsky.social'), null))->toHaveCount(1)
-        ->and($feeds->resolveFeedGenerator(blueskyAccountOn(OTHER_SERVER), 'at://feed'))->toBeNull()
-        ->and($feeds->resolveFeedGenerator(blueskyAccountOn('https://bsky.social'), 'at://feed'))->not->toBeNull();
+        ->and($feeds->resolveFeedGenerator(blueskyAccountOn(OTHER_SERVER), 'at://did:plc:a/app.bsky.feed.generator/cats'))->toBeNull()
+        ->and($feeds->resolveFeedGenerator(blueskyAccountOn('https://bsky.social'), 'at://did:plc:a/app.bsky.feed.generator/cats'))->not->toBeNull();
 });
 
 it('gives up on a slow server well before the request would be stopped', function () {

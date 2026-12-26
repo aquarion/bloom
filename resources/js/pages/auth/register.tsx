@@ -5,11 +5,14 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { usePasskey } from '@/hooks/use-passkey';
 import { trackEvent } from '@/lib/matomo';
 import { login } from '@/routes';
 import { store } from '@/routes/register';
 
 export default function Register() {
+    const { isSupported } = usePasskey();
+
     return (
         <>
             <Head title="Register" />
@@ -53,6 +56,23 @@ export default function Register() {
                                 />
                                 <InputError message={errors.email} />
                             </div>
+
+                            {isSupported ? (
+                                <p className="text-muted-foreground text-sm">
+                                    Next, you'll set up a passkey, so you can
+                                    sign in with your fingerprint, face or
+                                    device PIN. There's no password.
+                                </p>
+                            ) : (
+                                <p
+                                    role="alert"
+                                    className="text-destructive text-sm"
+                                >
+                                    Bloom uses passkeys instead of passwords,
+                                    and this browser doesn't support them.
+                                    Please sign up in a modern browser.
+                                </p>
+                            )}
 
                             <Button
                                 type="submit"

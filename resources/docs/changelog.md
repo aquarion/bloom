@@ -5,6 +5,11 @@ last_updated: "2026-12-26"
 
 Notable changes to the Bloom application, newest first.
 
+## 2026-12-26 — Milestone 1.19.2
+
+- **Sign-up mentions passkeys sooner** — the sign-up form now says that you'll set up a passkey next, and warns you if your browser doesn't support them.
+- **Less motion on the front page** — if your device is set to reduce motion, posts on the front page now fade in and out instead of zooming, blurring and flying in.
+
 ## 2026-12-26 — Milestone 1.19.1
 
 - **Feed links from any atproto site** — when you add an algorithmic feed, you can now paste a link to it from Blacksky or any other atproto site, as well as from Bluesky. If you've connected more than one Bluesky account, Bloom tries each of them until one finds the feed.

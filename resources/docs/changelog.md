@@ -5,6 +5,10 @@ last_updated: "2026-12-26"
 
 Notable changes to the Bloom application, newest first.
 
+## 2026-12-26 — Milestone 1.19.3
+
+- **Who makes Bloom, and what it costs** — the front page now says who Bloom is a product of, and that basic access will remain free.
+
 ## 2026-12-26 — Milestone 1.19.2
 
 - **Sign-up mentions passkeys sooner** — the sign-up form now says that you'll set up a passkey next, and warns you if your browser doesn't support them.

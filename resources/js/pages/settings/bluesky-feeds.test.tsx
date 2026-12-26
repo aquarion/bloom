@@ -86,6 +86,11 @@ describe('BlueskyFeeds', () => {
     it('renders the popular feeds list', () => {
         render(<BlueskyFeeds popularFeeds={[makeFeed()]} />);
 
+        expect(
+            screen.getByText(
+                /from Bluesky, Blacksky or any other atproto site/,
+            ),
+        ).toBeInTheDocument();
         expect(screen.getByText('Popular feeds')).toBeInTheDocument();
         expect(screen.getByText("What's Hot")).toBeInTheDocument();
     });

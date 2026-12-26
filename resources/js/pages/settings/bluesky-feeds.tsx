@@ -134,7 +134,7 @@ export default function BlueskyFeeds({
                 <Heading
                     variant="small"
                     title="Add algorithmic feed"
-                    description="Browse or search Bluesky's curated feeds."
+                    description="Browse or search for feeds, or paste a link to one from Bluesky, Blacksky or any other atproto site."
                 />
 
                 {statusMessage && (

@@ -302,6 +302,11 @@ describe('Connections', () => {
         render(<Connections connections={[connection]} />);
 
         expect(screen.getByText('Add algorithmic feed')).toBeInTheDocument();
+        expect(
+            screen.getByText(
+                /from Bluesky, Blacksky or any other atproto site/,
+            ),
+        ).toBeInTheDocument();
         const link = screen.getByText('Browse feeds');
         expect(link.closest('a')).toHaveAttribute(
             'href',

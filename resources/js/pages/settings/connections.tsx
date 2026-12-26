@@ -265,7 +265,8 @@ export default function Connections({
                         Add algorithmic feed
                     </p>
                     <p className="text-muted-foreground mb-3 text-xs">
-                        Browse or search Bluesky's curated feeds.
+                        Browse or search for feeds, or paste a link to one from
+                        Bluesky, Blacksky or any other atproto site.
                     </p>
                     <Button asChild>
                         <Link href={blueskyFeeds.browse()}>Browse feeds</Link>

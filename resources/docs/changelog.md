@@ -1,9 +1,15 @@
 ---
 title: Changelog
-last_updated: "2026-12-24"
+last_updated: "2026-12-26"
 ---
 
 Notable changes to the Bloom application, newest first.
+
+## 2026-12-26 — Milestone 1.19.1
+
+- **Feed links from any atproto site** — when you add an algorithmic feed, you can now paste a link to it from Blacksky or any other atproto site, as well as from Bluesky. If you've connected more than one Bluesky account, Bloom tries each of them until one finds the feed.
+- **Fixed** — pasting a link to a Bluesky feed often failed with "That feed couldn't be found", because Bloom couldn't look up links that had the author's handle in them.
+- **Fixed** — when your Bluesky server was down or your sign-in had ended, searching for feeds said "No feeds found". Bloom now says what went wrong.
 
 ## 2026-12-24 — Milestone 1.19
 

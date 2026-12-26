@@ -151,7 +151,7 @@ class BlueskyFeedService implements ProviderFeedSource
         $failedKey = "bluesky:feed-generator-failed:{$account->id}:".md5($feedUri);
 
         $cached = Cache::get($cacheKey);
-        if ($cached !== null) {
+        if (is_array($cached)) {
             return $cached;
         }
 

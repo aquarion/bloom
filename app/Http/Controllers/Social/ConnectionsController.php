@@ -134,7 +134,7 @@ class ConnectionsController extends Controller
         }
 
         // The server's answer has the author's DID, which stays the same if their handle changes.
-        $feedUri = $generator['uri'] ?: $feedUri;
+        $feedUri = FeedLink::toAtUri($generator['uri']) ?? $feedUri;
         // Feeds added before Bloom saved the DID can be under the handle.
         $handleUri = FeedLink::atUri((string) $generator['creator_handle'], basename($feedUri));
 

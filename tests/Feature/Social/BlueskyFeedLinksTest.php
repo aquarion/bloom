@@ -3,6 +3,7 @@
 use App\Contracts\HostResolver;
 use App\Models\SocialAccount;
 use App\Models\User;
+use App\Services\Bluesky\BlueskyFeedService;
 use App\Services\Feed\FeedAggregator;
 use Illuminate\Http\Client\Request;
 use Illuminate\Testing\TestResponse;
@@ -67,6 +68,23 @@ it('recognises a feed that was saved under its author\'s handle', function () {
     ($this->add)(FEED_URI)->assertSessionHas('status', 'bluesky-feed-already-added');
 
     expect(($this->savedFeeds)())->toHaveCount(1);
+});
+
+it('does not save an address from the server that is not a feed', function () {
+    ($this->connect)('https://bsky.social');
+    Http::fake(['bsky.social/*' => Http::response(['view' => ['uri' => 'https://evil.example', 'displayName' => 'Photos']])]);
+
+    ($this->add)(FEED_URI)->assertSessionHas('status', 'bluesky-feed-added');
+
+    expect(($this->savedFeeds)()->sole()->getPreference('feed_uri'))->toBe(FEED_URI);
+});
+
+it('copes with a failed lookup remembered by an older version of Bloom', function () {
+    $account = ($this->connect)('https://bsky.social');
+    Cache::put('bluesky:feed-generator:'.md5('https://bsky.social').':'.md5(FEED_URI), false, 300);
+    Http::fake(['bsky.social/*' => ($this->found)()]);
+
+    expect(app(BlueskyFeedService::class)->resolveFeedGenerator($account, FEED_URI)['uri'])->toBe(FEED_URI);
 });
 
 it('rejects links that are not feeds without looking them up', function () {

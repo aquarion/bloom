@@ -133,6 +133,34 @@ describe('BlueskyFeeds', () => {
         expect(screen.getByText('Science Daily')).toBeInTheDocument();
     });
 
+    it.each([
+        [
+            'the reason Bloom gave',
+            { response: { data: { error: 'Your sign-in has ended.' } } },
+            'Your sign-in has ended.',
+        ],
+        [
+            'a general message otherwise',
+            new Error('Network Error'),
+            "The search didn't work. Try again in a few minutes.",
+        ],
+    ])('says when a search fails, with %s', async (_, error, message) => {
+        const user = userEvent.setup();
+        mockGet.mockRejectedValue(error);
+
+        render(<BlueskyFeeds popularFeeds={[makeFeed()]} />);
+
+        await user.type(screen.getByLabelText('Search feeds'), 'science');
+
+        expect(await screen.findByText(message)).toBeInTheDocument();
+        expect(screen.queryByText('No feeds found.')).not.toBeInTheDocument();
+
+        await user.clear(screen.getByLabelText('Search feeds'));
+
+        expect(screen.queryByText(message)).not.toBeInTheDocument();
+        expect(screen.getByText("What's Hot")).toBeInTheDocument();
+    });
+
     it('toggles the manual paste fallback form', async () => {
         const user = userEvent.setup();
         render(<BlueskyFeeds popularFeeds={[]} />);

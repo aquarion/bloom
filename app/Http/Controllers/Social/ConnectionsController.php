@@ -5,10 +5,14 @@ namespace App\Http\Controllers\Social;
 use App\Enums\ProviderType;
 use App\Http\Controllers\Controller;
 use App\Models\SocialAccount;
+use App\Models\User;
 use App\Rules\SafeInstanceUrl;
 use App\Services\Bluesky\AccountSessionStore;
 use App\Services\Bluesky\BlueskyFeedService;
 use App\Services\Bluesky\BlueskyOAuth;
+use App\Services\Bluesky\FeedLink;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -20,21 +24,19 @@ class ConnectionsController extends Controller
 
     public function edit(Request $request)
     {
-        $homeAccount = $request->user()->socialAccounts()
-            ->where('provider', 'bluesky')
-            ->where('feed_type', 'home')
-            ->orderBy('id')
-            ->first();
+        $homeAccounts = $this->blueskyHomeAccounts($request->user());
 
         $connections = $request->user()->socialAccounts()
             ->select('id', 'provider', 'feed_type', 'handle', 'instance_url', 'auth_failed_at', 'feed_settings', 'did')
             // Otherwise converting an account can move it, because the database sorts by server.
             ->orderBy('id')
             ->get()
-            ->map(function (SocialAccount $account) use ($homeAccount) {
+            ->map(function (SocialAccount $account) use ($homeAccounts) {
                 $attributes = [...$account->makeHidden('did')->toArray(), 'uses_oauth' => $account->usesBlueskyOAuth()];
 
-                if ($account->feed_type !== 'bluesky_feed' || $homeAccount === null) {
+                $reader = $account->feed_type === 'bluesky_feed' ? $account->feedReader($homeAccounts) : null;
+
+                if ($reader === null) {
                     return $attributes;
                 }
 
@@ -43,7 +45,7 @@ class ConnectionsController extends Controller
                 // self-healing if the feed's avatar or owner changes, unlike feed_name which
                 // sits in the per-post hot path and can't afford a live call there.
                 $feedUri = $account->getPreference('feed_uri');
-                $generator = $feedUri ? $this->feeds->resolveFeedGenerator($homeAccount, $feedUri) : null;
+                $generator = $feedUri ? $this->feeds->resolveFeedGenerator($reader, $feedUri) : null;
 
                 $attributes['feed_avatar'] = $generator['avatar'] ?? null;
                 $attributes['feed_creator_handle'] = $generator['creator_handle'] ?? null;
@@ -94,40 +96,57 @@ class ConnectionsController extends Controller
             'feed_url' => 'required|string',
         ]);
 
-        $homeAccount = $request->user()->socialAccounts()
-            ->where('provider', 'bluesky')
-            ->where('feed_type', 'home')
-            ->orderBy('id')
-            ->first();
+        $homeAccounts = $this->blueskyHomeAccounts($request->user());
 
-        if ($homeAccount === null) {
+        if ($homeAccounts->isEmpty()) {
             throw ValidationException::withMessages([
                 'feed_url' => 'You need a connected Bluesky account to subscribe to algorithmic feeds.',
             ]);
         }
 
-        $feedUri = $this->blueskyFeedUrlToAtUri($request->input('feed_url'));
+        $feedUri = FeedLink::toAtUri($request->input('feed_url'));
 
-        $exists = SocialAccount::existsWithFeedUri($request->user(), $feedUri);
-
-        if ($exists) {
-            return redirect()->route('connections.edit')
-                ->with('status', 'bluesky-feed-already-added');
+        if ($feedUri === null) {
+            throw ValidationException::withMessages([
+                'feed_url' => "That isn't a link to a feed. It should look like https://bsky.app/profile/.../feed/..., from any Bluesky or atproto site, or be an at:// address.",
+            ]);
         }
 
-        $generator = $this->feeds->resolveFeedGenerator($homeAccount, $feedUri);
+        if (SocialAccount::existsWithFeedUri($request->user(), $feedUri)) {
+            return $this->feedAlreadyAdded();
+        }
+
+        $generator = null;
+
+        // One server might not know a feed that another does, or might be down.
+        foreach ($homeAccounts as $reader) {
+            $generator = $this->feeds->resolveFeedGenerator($reader, $feedUri);
+
+            if ($generator !== null) {
+                break;
+            }
+        }
 
         if ($generator === null) {
             throw ValidationException::withMessages([
-                'feed_url' => "That feed couldn't be found. Check the URL and try again.",
+                'feed_url' => "Bloom couldn't find that feed. Check the link, or try again in a few minutes.",
             ]);
+        }
+
+        // The server's answer has the author's DID, which stays the same if their handle changes.
+        $feedUri = $generator['uri'] ?: $feedUri;
+        // Feeds added before Bloom saved the DID can be under the handle.
+        $handleUri = FeedLink::atUri((string) $generator['creator_handle'], basename($feedUri));
+
+        if (SocialAccount::existsWithFeedUri($request->user(), $feedUri) || SocialAccount::existsWithFeedUri($request->user(), $handleUri)) {
+            return $this->feedAlreadyAdded();
         }
 
         $request->user()->socialAccounts()->create([
             'provider' => 'bluesky',
             'feed_type' => 'bluesky_feed',
             'instance_url' => 'https://bsky.social',
-            'feed_settings' => ['feed_uri' => $feedUri, 'feed_name' => $generator['display_name']],
+            'feed_settings' => ['feed_uri' => $feedUri, 'feed_name' => $generator['display_name'], 'reader_id' => $reader->id],
         ]);
 
         return redirect()->route('connections.edit')
@@ -151,18 +170,19 @@ class ConnectionsController extends Controller
             ->with('status', $provider.'-disconnected');
     }
 
-    private function blueskyFeedUrlToAtUri(string $input): string
+    /** @return Collection<int, SocialAccount> Oldest first. */
+    private function blueskyHomeAccounts(User $user): Collection
     {
-        if (str_starts_with($input, 'at://')) {
-            return $input;
-        }
+        return $user->socialAccounts()
+            ->where('provider', 'bluesky')
+            ->where('feed_type', 'home')
+            ->orderBy('id')
+            ->get();
+    }
 
-        if (preg_match('#^https://bsky\.app/profile/([^/]+)/feed/([^/]+)$#', $input, $m)) {
-            return "at://{$m[1]}/app.bsky.feed.generator/{$m[2]}";
-        }
-
-        throw ValidationException::withMessages([
-            'feed_url' => 'Please enter a valid Bluesky feed URL (https://bsky.app/profile/.../feed/...) or AT URI.',
-        ]);
+    private function feedAlreadyAdded(): RedirectResponse
+    {
+        return redirect()->route('connections.edit')
+            ->with('status', 'bluesky-feed-already-added');
     }
 }

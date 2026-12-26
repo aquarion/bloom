@@ -38,11 +38,7 @@ class BackfillBlueskyFeedNames extends Command
                     return;
                 }
 
-                $homeAccount = $account->user->socialAccounts
-                    ->where('provider', 'bluesky')
-                    ->where('feed_type', 'home')
-                    ->sortBy('id')
-                    ->first();
+                $homeAccount = $account->feedReader($account->user->socialAccounts);
 
                 if ($homeAccount === null) {
                     $skipped++;

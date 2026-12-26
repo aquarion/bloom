@@ -10,6 +10,7 @@ import { ProgressBar } from '@/components/feed/ProgressBar';
 import { SourceBadge } from '@/components/feed/SourceBadge';
 import { useAutoAdvance } from '@/hooks/useAutoAdvance';
 import { CwStateProvider } from '@/hooks/useCwState';
+import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 import { useWelcomeQueue } from '@/hooks/useWelcomeQueue';
 import { trackEvent } from '@/lib/matomo';
 import { login, register } from '@/routes';
@@ -35,6 +36,7 @@ function WelcomeView({
     canRegister?: boolean;
 }) {
     const { current, advance, queue } = useWelcomeQueue(initialPosts);
+    const reduceMotion = usePrefersReducedMotion();
     const [readyForPostId, setReadyForPostId] = useState<string | null>(null);
     const animationReady = readyForPostId === current?.id;
     const [carouselProgress, setCarouselProgress] = useState({
@@ -68,6 +70,11 @@ function WelcomeView({
         // bottom layer if flushSync threw (GSAP swallows callback exceptions).
         let advanceSucceeded = false;
 
+        // Reduced motion leaves only the opacity fade between posts.
+        const outScale = reduceMotion ? 1 : 1.3;
+        const inScale = reduceMotion ? 1 : 0.7;
+        const blur = reduceMotion ? 'blur(0px)' : 'blur(8px)';
+
         gsap.timeline({
             // bgRef is back at opacity 1 — safe to update the bottom layer.
             onComplete: () => {
@@ -82,8 +89,8 @@ function WelcomeView({
             .to(
                 content,
                 {
-                    scale: 1.3,
-                    filter: 'blur(8px)',
+                    scale: outScale,
+                    filter: blur,
                     opacity: 0,
                     duration: 0.3,
                     ease: 'power2.in',
@@ -104,7 +111,7 @@ function WelcomeView({
             )
             .fromTo(
                 content,
-                { scale: 0.7, filter: 'blur(8px)', opacity: 0 },
+                { scale: inScale, filter: blur, opacity: 0 },
                 {
                     scale: 1,
                     filter: 'blur(0px)',
@@ -153,6 +160,7 @@ function WelcomeView({
                     <PostContent
                         key={current.id}
                         post={current}
+                        reduceMotion={reduceMotion}
                         onReady={() => setReadyForPostId(current.id)}
                         onAdvance={handleAdvance}
                         onProgress={(activeIndex, elapsed) =>

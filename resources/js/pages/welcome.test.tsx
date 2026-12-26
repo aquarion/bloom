@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { gsap } from 'gsap';
 import type { ReactNode } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 import { trackEvent } from '@/lib/matomo';
 import type { Post } from '@/types/post';
 import Welcome from './welcome';
@@ -34,6 +35,10 @@ vi.mock('gsap', () => ({
     },
 }));
 
+vi.mock('@/hooks/usePrefersReducedMotion', () => ({
+    usePrefersReducedMotion: vi.fn(),
+}));
+
 vi.mock('@/lib/matomo', () => ({
     trackEvent: vi.fn(),
 }));
@@ -45,11 +50,17 @@ vi.mock('@/components/feed/PostContent', () => ({
     PostContent: ({
         post,
         onAdvance,
+        reduceMotion,
     }: {
         post: Post;
         onAdvance?: () => void;
+        reduceMotion?: boolean;
     }) => (
-        <button type="button" onClick={onAdvance}>
+        <button
+            type="button"
+            onClick={onAdvance}
+            data-reduce-motion={reduceMotion}
+        >
             finish {post.id}
         </button>
     ),
@@ -98,6 +109,10 @@ const makePost = (id: string): Post => ({
 });
 
 describe('Welcome', () => {
+    beforeEach(() => {
+        vi.mocked(usePrefersReducedMotion).mockReturnValue(false);
+    });
+
     it('tracks a signup-click event when the sign up link is clicked', () => {
         render(<Welcome initialPosts={[makePost('1')]} canRegister />);
 
@@ -163,4 +178,42 @@ describe('Welcome', () => {
 
         expect(screen.getByText('finish next')).toBeInTheDocument();
     });
+
+    it.each([
+        { reduceMotion: false, scales: [1.3, 0.7], blur: 'blur(8px)' },
+        { reduceMotion: true, scales: [1, 1], blur: 'blur(0px)' },
+    ])(
+        'zooms and blurs between posts only without reduced motion ($reduceMotion)',
+        ({ reduceMotion, scales, blur }) => {
+            vi.mocked(usePrefersReducedMotion).mockReturnValue(reduceMotion);
+            const timeline = {
+                to: vi.fn().mockReturnThis(),
+                call: vi.fn().mockReturnThis(),
+                fromTo: vi.fn().mockReturnThis(),
+            };
+            vi.mocked(gsap.timeline).mockReturnValueOnce(
+                timeline as unknown as gsap.core.Timeline,
+            );
+
+            render(<Welcome initialPosts={[makePost('1'), makePost('2')]} />);
+            const post = screen.getByText('finish 1');
+            fireEvent.click(post);
+
+            expect(post).toHaveAttribute(
+                'data-reduce-motion',
+                String(reduceMotion),
+            );
+            expect(timeline.to).toHaveBeenCalledWith(
+                expect.anything(),
+                expect.objectContaining({ scale: scales[0], filter: blur }),
+                0,
+            );
+            expect(timeline.fromTo).toHaveBeenCalledWith(
+                expect.anything(),
+                expect.objectContaining({ scale: scales[1], filter: blur }),
+                expect.anything(),
+                0.3,
+            );
+        },
+    );
 });

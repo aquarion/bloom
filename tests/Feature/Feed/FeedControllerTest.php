@@ -67,12 +67,12 @@ it('passes the persisted reduce_motion preference to the feed page', function ()
     );
 });
 
-it('defaults reduceMotion to false on the feed page', function () {
+it('leaves reduceMotion null on the feed page until the user chooses', function () {
     $user = User::factory()->withPasskey()->create();
 
     $response = $this->actingAs($user)->withoutVite()->get(route('feed'));
 
     $response->assertInertia(fn ($page) => $page->component('feed', false)
-        ->where('reduceMotion', false)
+        ->where('reduceMotion', null)
     );
 });

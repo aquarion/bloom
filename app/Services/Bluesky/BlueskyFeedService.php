@@ -160,8 +160,17 @@ class BlueskyFeedService implements ProviderFeedSource
         }
 
         try {
-            $response = $this->request($account, 'app.bsky.feed.getFeedGenerator', ['feed' => $feedUri]);
+            $uriWithDid = $this->withAuthorDid($account, $feedUri);
+            $response = $uriWithDid === null
+                ? []
+                : $this->request($account, 'app.bsky.feed.getFeedGenerator', ['feed' => $uriWithDid]);
         } catch (RequestException|ConnectionException|SessionRevokedException $e) {
+            Log::warning('Failed to look up a Bluesky feed', [
+                'account_id' => $account->id,
+                'uri' => $feedUri,
+                'exception' => $e::class,
+                'error' => $e->getMessage(),
+            ]);
             Cache::put($failedKey, true, 300);
 
             return null;
@@ -184,6 +193,25 @@ class BlueskyFeedService implements ProviderFeedSource
         }
 
         return $resolved;
+    }
+
+    /**
+     * Servers answer with an error when a feed's author is given by handle instead of DID.
+     *
+     * @return string|null Null if nobody has that handle.
+     */
+    private function withAuthorDid(SocialAccount $account, string $feedUri): ?string
+    {
+        $author = explode('/', $feedUri)[2] ?? '';
+
+        if (str_starts_with($author, 'did:')) {
+            return $feedUri;
+        }
+
+        $response = $this->request($account, 'app.bsky.actor.getProfiles', ['actors' => [$author]]);
+        $did = $response['profiles'][0]['did'] ?? null;
+
+        return is_string($did) ? FeedLink::atUri($did, basename($feedUri)) : null;
     }
 
     /**

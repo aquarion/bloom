@@ -29,11 +29,18 @@ beforeEach(function () {
     $this->add = fn (string $link): TestResponse => $this->actingAs($this->user)
         ->post(route('connections.bluesky-feed.store'), ['feed_url' => $link]);
 
-    $this->found = fn () => Http::response(['view' => [
-        'uri' => FEED_URI,
-        'displayName' => 'Blacksky Photos',
-        'creator' => ['did' => 'did:plc:rude1', 'handle' => 'rude1.blacksky.team'],
-    ]]);
+    // Real servers fail when the feed's author is given by handle (seen on staging, #553).
+    $this->found = fn () => fn (Request $request) => match (true) {
+        str_contains($request->url(), 'getProfiles') => Http::response([
+            'profiles' => [['did' => 'did:plc:rude1', 'handle' => 'rude1.blacksky.team']],
+        ]),
+        $request['feed'] === FEED_URI => Http::response(['view' => [
+            'uri' => FEED_URI,
+            'displayName' => 'Blacksky Photos',
+            'creator' => ['did' => 'did:plc:rude1', 'handle' => 'rude1.blacksky.team'],
+        ]]),
+        default => Http::response(['error' => 'InternalServerError', 'message' => 'Internal Server Error'], 502),
+    };
 
     $this->savedFeeds = fn () => $this->user->socialAccounts()->where('feed_type', 'bluesky_feed')->get();
 });
@@ -47,6 +54,15 @@ it('adds a feed from another site, saved under its author\'s permanent ID', func
     expect(($this->savedFeeds)()->sole()->getPreference('feed_uri'))->toBe(FEED_URI);
     // The pasted site itself is never contacted.
     Http::assertNotSent(fn (Request $request) => str_contains(parse_url($request->url(), PHP_URL_HOST), 'blacksky'));
+});
+
+it('does not find a feed whose author does not exist', function () {
+    ($this->connect)('https://bsky.social');
+    Http::fake(['*getProfiles*' => Http::response(['profiles' => []])]);
+
+    ($this->add)(FEED_LINK)->assertSessionHasErrors('feed_url');
+
+    Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'getFeedGenerator'));
 });
 
 it('does not add the same feed twice from different links', function () {
@@ -101,8 +117,9 @@ it('tries the other accounts, and reads the feed with the one that found it', fu
     $second = ($this->connect)('https://pds.example');
     Http::fake([
         'bsky.social/*getFeedGenerator*' => Http::response(['error' => 'NotFound'], $status),
-        'pds.example/*getFeedGenerator*' => ($this->found)(),
-        '*' => Http::response(['feed' => []]),
+        '*getTimeline*' => Http::response(['feed' => []]),
+        '*getFeed?*' => Http::response(['feed' => []]),
+        '*' => ($this->found)(),
     ]);
 
     ($this->add)(FEED_LINK)->assertSessionHas('status', 'bluesky-feed-added');
@@ -118,7 +135,7 @@ it('tries another account on the same server when a sign-in has ended', function
     ($this->connect)('https://bsky.social');
     Http::fake(fn (Request $request) => $request->hasHeader('Authorization', 'Bearer ended')
         ? Http::response(['error' => 'InvalidToken'], 401)
-        : ($this->found)());
+        : ($this->found)()($request));
 
     ($this->add)(FEED_LINK)->assertSessionHas('status', 'bluesky-feed-added');
 });

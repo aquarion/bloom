@@ -9,5 +9,6 @@ export interface FeedPreferences {
     sensitive_media_behavior: ContentBehavior;
     cw_label_whitelist: CwCategory[];
     cw_author_whitelist: string[];
-    reduce_motion: boolean;
+    /** Null until the user chooses, which means following their device's setting. */
+    reduce_motion: boolean | null;
 }

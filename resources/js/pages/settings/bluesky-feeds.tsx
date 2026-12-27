@@ -70,6 +70,7 @@ export default function BlueskyFeeds({
 }) {
     const [query, setQuery] = useState('');
     const [results, setResults] = useState<FeedGeneratorSummary[] | null>(null);
+    const [searchError, setSearchError] = useState<string | null>(null);
     const [loading, setLoading] = useState(false);
     const [manualOpen, setManualOpen] = useState(false);
     const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -96,10 +97,17 @@ export default function BlueskyFeeds({
                     blueskyFeeds.search.url({ query: { q: query } }),
                     { signal: controller.signal },
                 )
-                .then((res) => setResults(res.data.feeds))
+                .then((res) => {
+                    setResults(res.data.feeds);
+                    setSearchError(null);
+                })
                 .catch((err) => {
                     if (!axios.isCancel(err)) {
                         setResults([]);
+                        setSearchError(
+                            err.response?.data?.error ??
+                                "The search didn't work. Try again in a few minutes.",
+                        );
                     }
                 })
                 .finally(() => setLoading(false));
@@ -126,7 +134,7 @@ export default function BlueskyFeeds({
                 <Heading
                     variant="small"
                     title="Add algorithmic feed"
-                    description="Browse or search Bluesky's curated feeds."
+                    description="Browse or search for feeds, or paste a link to one from Bluesky, Blacksky or any other atproto site."
                 />
 
                 {statusMessage && (
@@ -152,6 +160,7 @@ export default function BlueskyFeeds({
 
                                 if (value.trim().length < 2) {
                                     setResults(null);
+                                    setSearchError(null);
                                     setLoading(false);
                                 }
                             }}
@@ -166,7 +175,9 @@ export default function BlueskyFeeds({
                     <p className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
                         {listHeading}
                     </p>
-                    {listedFeeds.length === 0 ? (
+                    {searchError !== null ? (
+                        <InputError message={searchError} />
+                    ) : listedFeeds.length === 0 ? (
                         <p className="text-muted-foreground text-sm">
                             {results !== null
                                 ? 'No feeds found.'
@@ -210,6 +221,11 @@ export default function BlueskyFeeds({
                                             name="feed_url"
                                             placeholder="https://bsky.app/profile/.../feed/..."
                                         />
+                                        <p className="text-muted-foreground text-xs">
+                                            Feed links from other atproto sites,
+                                            such as blacksky.community, work
+                                            too.
+                                        </p>
                                         <InputError message={errors.feed_url} />
                                     </div>
                                     <Button type="submit" disabled={processing}>

@@ -10,6 +10,7 @@ import { ProgressBar } from '@/components/feed/ProgressBar';
 import { SourceBadge } from '@/components/feed/SourceBadge';
 import { useAutoAdvance } from '@/hooks/useAutoAdvance';
 import { CwStateProvider } from '@/hooks/useCwState';
+import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 import { useWelcomeQueue } from '@/hooks/useWelcomeQueue';
 import { trackEvent } from '@/lib/matomo';
 import { login, register } from '@/routes';
@@ -35,6 +36,7 @@ function WelcomeView({
     canRegister?: boolean;
 }) {
     const { current, advance, queue } = useWelcomeQueue(initialPosts);
+    const reduceMotion = usePrefersReducedMotion();
     const [readyForPostId, setReadyForPostId] = useState<string | null>(null);
     const animationReady = readyForPostId === current?.id;
     const [carouselProgress, setCarouselProgress] = useState({
@@ -68,6 +70,11 @@ function WelcomeView({
         // bottom layer if flushSync threw (GSAP swallows callback exceptions).
         let advanceSucceeded = false;
 
+        // Reduced motion leaves only the opacity fade between posts.
+        const outScale = reduceMotion ? 1 : 1.3;
+        const inScale = reduceMotion ? 1 : 0.7;
+        const blur = reduceMotion ? 'blur(0px)' : 'blur(8px)';
+
         gsap.timeline({
             // bgRef is back at opacity 1 — safe to update the bottom layer.
             onComplete: () => {
@@ -82,8 +89,8 @@ function WelcomeView({
             .to(
                 content,
                 {
-                    scale: 1.3,
-                    filter: 'blur(8px)',
+                    scale: outScale,
+                    filter: blur,
                     opacity: 0,
                     duration: 0.3,
                     ease: 'power2.in',
@@ -104,7 +111,7 @@ function WelcomeView({
             )
             .fromTo(
                 content,
-                { scale: 0.7, filter: 'blur(8px)', opacity: 0 },
+                { scale: inScale, filter: blur, opacity: 0 },
                 {
                     scale: 1,
                     filter: 'blur(0px)',
@@ -146,13 +153,14 @@ function WelcomeView({
                     and captions capped so a photo, its caption and a link card fit in what's left. */}
                 <div
                     ref={contentRef}
-                    className="absolute inset-x-0 top-52 bottom-34 z-10 [--post-image-max-height:max(10rem,calc(100vh-34.5rem))] **:data-[slot=post-caption]:line-clamp-3 sm:bottom-30"
+                    className="absolute inset-x-0 top-52 bottom-48 z-10 [--post-image-max-height:max(8rem,calc(100vh-38rem))] **:data-[slot=post-caption]:line-clamp-3 lg:bottom-36 lg:[--post-image-max-height:max(10rem,calc(100vh-36rem))]"
                 >
                     {/* Keyed so an image post doesn't inherit the previous one's carousel position.
                         Image posts time themselves (one turn per image) and advance directly. */}
                     <PostContent
                         key={current.id}
                         post={current}
+                        reduceMotion={reduceMotion}
                         onReady={() => setReadyForPostId(current.id)}
                         onAdvance={handleAdvance}
                         onProgress={(activeIndex, elapsed) =>
@@ -226,6 +234,18 @@ function WelcomeView({
                             {current.feed_name}’s.
                         </p>
                     )}
+
+                    <p className="pointer-events-auto px-4 pb-2 text-center text-xs text-balance text-white/70">
+                        Bloom is a product of{' '}
+                        <a
+                            href="https://istic.co"
+                            className="underline hover:text-white"
+                        >
+                            Istic co
+                        </a>
+                        , and basic access will remain free, with possible
+                        premium subscription features in the future.
+                    </p>
 
                     <div className="pointer-events-auto flex justify-center gap-4 pb-2 text-xs text-white/40">
                         <Link

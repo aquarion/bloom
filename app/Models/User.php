@@ -27,7 +27,8 @@ class User extends Authenticatable
         'sensitive_media_behavior' => 'blur',
         'cw_label_whitelist' => [],
         'cw_author_whitelist' => [],
-        'reduce_motion' => false,
+        // Null until the user chooses, which means following their device's setting.
+        'reduce_motion' => null,
     ];
 
     protected $casts = [

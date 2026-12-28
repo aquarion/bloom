@@ -1,3 +1,4 @@
+import type { ReduceMotionPreference } from '@/hooks/use-reduce-motion';
 import type { CwCategory } from '@/types/post';
 
 export type ContentBehavior = 'skip' | 'blur' | 'show';
@@ -9,5 +10,5 @@ export interface FeedPreferences {
     sensitive_media_behavior: ContentBehavior;
     cw_label_whitelist: CwCategory[];
     cw_author_whitelist: string[];
-    reduce_motion: boolean;
+    reduce_motion: ReduceMotionPreference;
 }

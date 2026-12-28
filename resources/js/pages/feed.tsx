@@ -4,6 +4,8 @@ import { BloomSpinner } from '@/components/feed/BloomSpinner';
 import { FeedChrome } from '@/components/feed/FeedChrome';
 import { PostBackground } from '@/components/feed/PostBackground';
 import { PostContent } from '@/components/feed/PostContent';
+import type { ReduceMotionPreference } from '@/hooks/use-reduce-motion';
+import { useReduceMotion } from '@/hooks/use-reduce-motion';
 import { useAutoAdvance } from '@/hooks/useAutoAdvance';
 import { CwStateProvider } from '@/hooks/useCwState';
 import { useFeedQueue } from '@/hooks/useFeedQueue';
@@ -41,7 +43,7 @@ export default function Feed(props: {
     sensitiveMediaBehavior: 'skip' | 'blur' | 'show';
     cwAuthorWhitelist: string[];
     cwLabelWhitelist: CwCategory[];
-    reduceMotion: boolean;
+    reduceMotion: ReduceMotionPreference;
 }) {
     return (
         <CwStateProvider
@@ -59,15 +61,16 @@ function FeedView({
     debugEnabled,
     cwBehavior,
     sensitiveMediaBehavior,
-    reduceMotion,
+    reduceMotion: reduceMotionPreference,
 }: {
     accounts: { id: number }[];
     feedBufferSize: number;
     debugEnabled: boolean;
     cwBehavior: 'skip' | 'blur' | 'show';
     sensitiveMediaBehavior: 'skip' | 'blur' | 'show';
-    reduceMotion: boolean;
+    reduceMotion: ReduceMotionPreference;
 }) {
+    const reduceMotion = useReduceMotion(reduceMotionPreference);
     const {
         current,
         advance,
@@ -223,13 +226,22 @@ function FeedView({
     return (
         <>
             <Head title="Feed" />
-            <div className="relative h-screen w-screen overflow-hidden bg-black">
+            <div
+                className="relative h-screen w-screen overflow-hidden bg-black"
+                data-reduce-motion={reduceMotion || undefined}
+            >
                 <AccountFailureBanner failedAccounts={failedAccounts} />
                 {/* Background layer: bottom slot pre-renders next post's background */}
                 <div className="absolute inset-0 z-0">
-                    <PostBackground post={nextBackground ?? current} />
+                    <PostBackground
+                        post={nextBackground ?? current}
+                        reduceMotion={reduceMotion}
+                    />
                     <div ref={bgRef} className="absolute inset-0 bg-black">
-                        <PostBackground post={current} />
+                        <PostBackground
+                            post={current}
+                            reduceMotion={reduceMotion}
+                        />
                     </div>
                 </div>
 

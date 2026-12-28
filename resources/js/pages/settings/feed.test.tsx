@@ -1,5 +1,4 @@
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { FeedPreferences } from '@/types/preferences';
 import FeedSettings from './feed';
@@ -25,7 +24,7 @@ const preferences: FeedPreferences = {
     sensitive_media_behavior: 'blur',
     cw_label_whitelist: [],
     cw_author_whitelist: [],
-    reduce_motion: false,
+    reduce_motion: 'system',
 };
 
 describe('FeedSettings — cw_label_whitelist error rendering', () => {
@@ -65,17 +64,13 @@ describe('FeedSettings — cw_label_whitelist error rendering', () => {
     });
 });
 
-describe('FeedSettings — Reduce motion checkbox', () => {
-    it('calls setData with the toggled value when clicked', async () => {
-        setDataMock.mockClear();
+describe('FeedSettings — Reduce motion select', () => {
+    it('shows the current preference', () => {
         mockErrors = {};
-        const user = userEvent.setup();
         render(<FeedSettings preferences={preferences} />);
 
-        await user.click(
-            screen.getByRole('checkbox', { name: /reduce motion/i }),
-        );
-
-        expect(setDataMock).toHaveBeenCalledWith('reduce_motion', true);
+        expect(
+            screen.getByRole('combobox', { name: /reduce motion/i }),
+        ).toHaveTextContent('Follow my device');
     });
 });

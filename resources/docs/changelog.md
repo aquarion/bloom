@@ -1,9 +1,13 @@
 ---
 title: Changelog
-last_updated: "2026-08-18"
+last_updated: "2026-12-28"
 ---
 
 Notable changes to the Bloom application, newest first.
+
+## 2026-12-28
+
+- **Reduce Motion follows your device** — Reduce Motion is now "Follow my device" by default, matching your system's reduced-motion setting, with "Always reduce" and "Never reduce" overrides in Feed settings. It also applies to the welcome page and keeps animated banner backgrounds (GIFs) still, and backgrounds no longer crossfade when it's on. Anyone who had the old toggle on keeps it as "Always reduce".
 
 ## 2026-08-18 — Milestone 1.15
 

@@ -30,7 +30,7 @@ export function AuthorChip({
             <img
                 src={avatar || bloom}
                 alt={name}
-                className="h-10 w-10 shrink-0 rounded-full object-cover"
+                className="h-10 w-10 shrink-0 rounded-full object-cover in-data-reduce-motion:[image-animation:stopped]"
             />
             <div className="min-w-0 flex-1">
                 <p className="truncate text-xs leading-tight font-bold text-white">

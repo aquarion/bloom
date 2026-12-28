@@ -1,15 +1,15 @@
 import { Head, Link } from '@inertiajs/react';
-import { gsap } from 'gsap';
-import { useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
+import { useState } from 'react';
 import AppLogoIcon from '@/components/app-logo-icon';
 import { Attribution } from '@/components/feed/Attribution';
 import { PostBackground } from '@/components/feed/PostBackground';
 import { PostContent } from '@/components/feed/PostContent';
 import { ProgressBar } from '@/components/feed/ProgressBar';
 import { SourceBadge } from '@/components/feed/SourceBadge';
+import { useReduceMotion } from '@/hooks/use-reduce-motion';
 import { useAutoAdvance } from '@/hooks/useAutoAdvance';
 import { CwStateProvider } from '@/hooks/useCwState';
+import { useFeedTransition } from '@/hooks/useFeedTransition';
 import { useWelcomeQueue } from '@/hooks/useWelcomeQueue';
 import { trackEvent } from '@/lib/matomo';
 import { login, register } from '@/routes';
@@ -37,77 +37,15 @@ function WelcomeView({
     const { current, advance, queue } = useWelcomeQueue(initialPosts);
     const [readyForPostId, setReadyForPostId] = useState<string | null>(null);
     const animationReady = readyForPostId === current?.id;
-    const bgRef = useRef<HTMLDivElement>(null);
-    const contentRef = useRef<HTMLDivElement>(null);
-    const transitionEndRef = useRef(0);
-    const [nextBackground, setNextBackground] = useState<Post | null>(
-        () => initialPosts[1] ?? initialPosts[0] ?? null,
-    );
-
-    const handleAdvance = () => {
-        const bg = bgRef.current;
-        const content = contentRef.current;
-
-        if (!bg || !content || Date.now() < transitionEndRef.current) {
-            return;
-        }
-
-        // advance() shifts queue[0] → current and rotates the old current to the end.
-        // queue[1] is therefore the post that will follow next; fall back to queue[0] or
-        // current when the queue is short (single-post case).
-        // Capture now (before the queue changes) to update the bottom layer in onComplete.
-        const nextNext: Post | null = queue[1] ?? queue[0] ?? current;
-
-        transitionEndRef.current = Date.now() + 700;
-
-        // Track whether advance() completed so onComplete doesn't update the
-        // bottom layer if flushSync threw (GSAP swallows callback exceptions).
-        let advanceSucceeded = false;
-
-        gsap.timeline({
-            // bgRef is back at opacity 1 — safe to update the bottom layer.
-            onComplete: () => {
-                if (advanceSucceeded) {
-                    setNextBackground(nextNext);
-                }
-            },
-        })
-            // bg fade matches content zoom-out duration so both finish at t=0.3,
-            // making the gsap.set(bg) in the call safe (no running tween to conflict).
-            .to(bg, { opacity: 0, duration: 0.3, ease: 'power2.inOut' }, 0)
-            .to(
-                content,
-                {
-                    scale: 1.3,
-                    filter: 'blur(8px)',
-                    opacity: 0,
-                    duration: 0.3,
-                    ease: 'power2.in',
-                },
-                0,
-            )
-            .call(
-                () => {
-                    flushSync(() => advance());
-                    advanceSucceeded = true;
-                    gsap.set(bg, { opacity: 1 });
-                },
-                undefined,
-                0.3,
-            )
-            .fromTo(
-                content,
-                { scale: 0.7, filter: 'blur(8px)', opacity: 0 },
-                {
-                    scale: 1,
-                    filter: 'blur(0px)',
-                    opacity: 1,
-                    duration: 0.3,
-                    ease: 'power2.out',
-                },
-                0.3,
-            );
-    };
+    const reduceMotion = useReduceMotion('system');
+    const { bgRef, contentRef, nextBackground, handleAdvance } =
+        useFeedTransition({
+            current,
+            queue,
+            advance,
+            initialPosts,
+            reduceMotion,
+        });
 
     const { progress } = useAutoAdvance({
         duration: 8000,
@@ -126,12 +64,21 @@ function WelcomeView({
     return (
         <>
             <Head title="Social media without the scroll" />
-            <div className="relative h-screen w-screen overflow-hidden bg-black">
+            <div
+                className="relative h-screen w-screen overflow-hidden bg-black"
+                data-reduce-motion={reduceMotion || undefined}
+            >
                 {/* Background layer */}
                 <div className="absolute inset-0 z-0">
-                    <PostBackground post={nextBackground ?? current} />
+                    <PostBackground
+                        post={nextBackground ?? current}
+                        reduceMotion={reduceMotion}
+                    />
                     <div ref={bgRef} className="absolute inset-0 bg-black">
-                        <PostBackground post={current} />
+                        <PostBackground
+                            post={current}
+                            reduceMotion={reduceMotion}
+                        />
                     </div>
                 </div>
 
@@ -140,6 +87,7 @@ function WelcomeView({
                     <PostContent
                         post={current}
                         onReady={() => setReadyForPostId(current.id)}
+                        reduceMotion={reduceMotion}
                     />
                 </div>
 

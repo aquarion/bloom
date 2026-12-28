@@ -76,7 +76,7 @@ function PostRow({
             <img
                 src={post.author_avatar}
                 alt={post.author_name}
-                className="mt-0.5 h-8 w-8 shrink-0 rounded-full object-cover"
+                className="mt-0.5 h-8 w-8 shrink-0 rounded-full object-cover in-data-reduce-motion:[image-animation:stopped]"
             />
             <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">

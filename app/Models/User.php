@@ -27,7 +27,7 @@ class User extends Authenticatable
         'sensitive_media_behavior' => 'blur',
         'cw_label_whitelist' => [],
         'cw_author_whitelist' => [],
-        'reduce_motion' => false,
+        'reduce_motion' => 'system',
     ];
 
     protected $casts = [

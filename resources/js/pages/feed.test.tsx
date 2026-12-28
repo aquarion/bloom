@@ -105,7 +105,7 @@ const defaultProps = {
     sensitiveMediaBehavior: 'show' as const,
     cwAuthorWhitelist: [] as string[],
     cwLabelWhitelist: [] as CwCategory[],
-    reduceMotion: false,
+    reduceMotion: 'system' as const,
 };
 
 beforeEach(() => {
@@ -146,6 +146,19 @@ describe('Feed', () => {
             name: /open navigation/i,
         });
         expect(btn).toBeInTheDocument();
+    });
+
+    it('marks the page root with data-reduce-motion when reduceMotion is "on"', async () => {
+        vi.mocked(axios.get).mockResolvedValue({
+            data: { posts: [makePost('1')], next_cursor: null },
+        });
+
+        const { container } = render(
+            <Feed {...defaultProps} reduceMotion="on" />,
+        );
+        await screen.findByRole('button', { name: /open navigation/i });
+
+        expect(container.querySelector('[data-reduce-motion]')).not.toBeNull();
     });
 
     it('opens the sidebar panel when the navigation button is clicked', async () => {

@@ -314,6 +314,28 @@ describe('useFeedTransition', () => {
         );
     });
 
+    it('does not crossfade the background when reduceMotion is set', () => {
+        const postA = makePost('a');
+        const postB = makePost('b');
+        render(
+            <Harness
+                current={postA}
+                queue={[postB]}
+                advance={vi.fn()}
+                initialPosts={[postA, postB]}
+                reduceMotion
+            />,
+        );
+
+        fireEvent.click(screen.getByText('advance'));
+
+        expect(lastChain?.to).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.objectContaining({ opacity: 0, duration: 0 }),
+            0.3,
+        );
+    });
+
     it('uses the zoom/blur scale values when reduceMotion is not set', () => {
         const postA = makePost('a');
         const postB = makePost('b');

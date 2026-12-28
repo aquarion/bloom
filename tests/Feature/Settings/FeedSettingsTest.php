@@ -23,7 +23,7 @@ it('updates user feed preferences', function () {
         'sensitive_media_behavior' => 'show',
         'cw_label_whitelist' => ['adult', 'safety', 'generic'],
         'cw_author_whitelist' => ['@alice@mastodon.social'],
-        'reduce_motion' => true,
+        'reduce_motion' => 'off',
     ]);
 
     $response->assertRedirect();
@@ -35,12 +35,12 @@ it('updates user feed preferences', function () {
         ->and($user->getPreference('sensitive_media_behavior'))->toBe('show')
         ->and($user->getPreference('cw_label_whitelist'))->toBe(['adult', 'safety', 'generic'])
         ->and($user->getPreference('cw_author_whitelist'))->toBe(['@alice@mastodon.social'])
-        ->and($user->getPreference('reduce_motion'))->toBeTrue();
+        ->and($user->getPreference('reduce_motion'))->toBe('off');
 });
 
-it('defaults reduce_motion to false when omitted', function () {
+it('defaults reduce_motion to system when omitted', function () {
     $user = User::factory()->withPasskey()->create([
-        'feed_preferences' => ['reduce_motion' => true],
+        'feed_preferences' => ['reduce_motion' => 'on'],
     ]);
 
     $this->actingAs($user)->put(route('feed.settings.update'), [
@@ -53,10 +53,10 @@ it('defaults reduce_motion to false when omitted', function () {
     ]);
 
     $user->refresh();
-    expect($user->getPreference('reduce_motion'))->toBeFalse();
+    expect($user->getPreference('reduce_motion'))->toBe('system');
 });
 
-it('rejects a non-boolean reduce_motion value', function () {
+it('rejects an unknown reduce_motion value', function () {
     $user = User::factory()->withPasskey()->create();
 
     $response = $this->actingAs($user)->put(route('feed.settings.update'), [
@@ -64,7 +64,7 @@ it('rejects a non-boolean reduce_motion value', function () {
         'mute_words' => [],
         'cw_behavior' => 'blur',
         'sensitive_media_behavior' => 'show',
-        'reduce_motion' => 'not-a-bool',
+        'reduce_motion' => 'sometimes',
     ]);
 
     $response->assertSessionHasErrors('reduce_motion');

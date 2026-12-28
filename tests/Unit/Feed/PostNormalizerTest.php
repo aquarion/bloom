@@ -2277,6 +2277,47 @@ it('only treats text as a bluesky hashtag when bluesky marks it as one', functio
         ->and($post['body'])->toBe('See #foo-bar #1');
 });
 
+it('strips label hashtags on either side of a trailing mastodon mention', function (string $text) {
+    $post = (new PostNormalizer)->fromMastodon([
+        'id' => '1',
+        'content' => "<p>{$text}</p>",
+        'created_at' => '2024-01-15T10:00:00.000Z',
+        'url' => 'https://mastodon.example/@user/1',
+        'account' => ['display_name' => 'User', 'acct' => 'user', 'avatar' => ''],
+        'media_attachments' => [],
+        'mentions' => [['username' => 'bob', 'acct' => 'bob@other.example', 'url' => 'https://other.example/@bob']],
+        'tags' => [['name' => 'sunny'], ['name' => 'outdoors']],
+    ], 'mastodon.example');
+
+    expect($post['body'])->toBe('Lovely day')
+        ->and($post['chip_mentions'])->toHaveCount(1);
+})->with([
+    'before the mention' => ['Lovely day #sunny #outdoors @bob'],
+    'after the mention' => ['Lovely day @bob #sunny #outdoors'],
+]);
+
+it('ignores malformed bluesky hashtag facets', function (mixed $tag) {
+    $post = (new PostNormalizer)->fromBluesky([
+        'post' => [
+            'uri' => 'at://did:plc:abc/app.bsky.feed.post/xyz',
+            'record' => [
+                'text' => 'Hello',
+                'createdAt' => '2024-01-15T10:00:00.000Z',
+                'facets' => [['features' => [['$type' => 'app.bsky.richtext.facet#tag', 'tag' => $tag]]]],
+            ],
+            'author' => ['displayName' => 'Alice', 'handle' => 'alice.bsky.social', 'avatar' => ''],
+            'embed' => null,
+        ],
+    ]);
+
+    expect($post['hashtags'])->toBe([])
+        ->and($post['body'])->toBe('Hello');
+})->with([
+    'array' => [['sunny']],
+    'null' => [null],
+    'empty string' => [''],
+]);
+
 it('keeps a label in the text when it has no pill', function () {
     $post = (new PostNormalizer)->fromMastodon([
         'id' => '1',

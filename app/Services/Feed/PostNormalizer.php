@@ -480,7 +480,13 @@ class PostNormalizer
         $text = preg_replace('/\n{3,}/', "\n\n", $text) ?? $text;
         $text = $this->stripHashtags($this->stripUrls(trim($text)), $hashtags);
 
-        return $this->classifyMastodonMentions($text, $apiMentions, $originAcct);
+        $result = $this->classifyMastodonMentions($text, $apiMentions, $originAcct);
+
+        // Again, because labels followed by mentions only end the post once those are gone.
+        // The first pass is still needed: it lets mentions followed by labels count as trailing.
+        $result['body'] = $this->stripHashtags($result['body'], $hashtags);
+
+        return $result;
     }
 
     private function breaksToNewlines(string $html): string
@@ -1023,7 +1029,7 @@ class PostNormalizer
     /**
      * Only what Bluesky marks as a hashtag counts, so "#1" or a URL's "#about" doesn't.
      *
-     * @param  array<int, array{features?: array<int, array{'$type'?: string, tag?: string}>}>  $facets
+     * @param  array<int, array{features?: array<int, array{'$type'?: string, tag?: mixed}>}>  $facets
      * @return array<int, string>
      */
     private function blueskyHashtags(array $facets): array
@@ -1032,7 +1038,7 @@ class PostNormalizer
 
         foreach ($facets as $facet) {
             foreach ($facet['features'] ?? [] as $feature) {
-                if (($feature['$type'] ?? '') === 'app.bsky.richtext.facet#tag' && ! empty($feature['tag'])) {
+                if (($feature['$type'] ?? '') === 'app.bsky.richtext.facet#tag' && is_string($feature['tag'] ?? null) && $feature['tag'] !== '') {
                     $hashtags[] = mb_strtolower($feature['tag'], 'UTF-8');
                 }
             }

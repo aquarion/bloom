@@ -7,7 +7,7 @@ Notable changes to the Bloom application, newest first.
 
 ## 2026-12-28 — Milestone 1.19.5
 
-- **Fixed** — hashtags used as part of a sentence were removed from the post's text, leaving a gap where the word should be. They now stay in the sentence, and hashtags listed at the end of a post still only appear beside it.
+- **Fixed** — hashtags used as part of a sentence were removed from the post's text, leaving a gap where the word should be. They now stay in the sentence. Hashtags listed at the end of a post are still left out of the text.
 
 ## 2026-12-26 — Milestone 1.19.3
 

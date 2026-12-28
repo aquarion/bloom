@@ -14,6 +14,7 @@ import type { Post } from '@/types/post';
 import type { ContentBehavior } from '@/types/preferences';
 import { ContextPanel } from './ContextPanel';
 import { CwTag } from './CwTag';
+import { HashtagPills } from './HashtagPills';
 import { LinkCard } from './LinkCard';
 import { PollResults } from './PollResults';
 
@@ -202,21 +203,11 @@ export function TextPost({
                 {(post.hashtags.length > 0 || mainCwLabel) && (
                     <div className="absolute top-0 left-full flex h-full flex-col items-center justify-center gap-1 overflow-hidden pl-3">
                         {mainCwLabel && <CwTag label={mainCwLabel} vertical />}
-                        {post.hashtags.map(({ tag, url }) => (
-                            <a
-                                key={tag}
-                                href={url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="rounded-full bg-white/10 px-1.5 py-1.5 text-sm"
-                                style={{
-                                    color: textColor,
-                                    writingMode: 'vertical-rl',
-                                }}
-                            >
-                                #{tag}
-                            </a>
-                        ))}
+                        <HashtagPills
+                            hashtags={post.hashtags}
+                            color={textColor}
+                            vertical
+                        />
                     </div>
                 )}
             </div>

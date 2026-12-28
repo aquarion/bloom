@@ -1,6 +1,10 @@
 # Hashtags
 
-How Bloom shows the hashtags in a post. The text rules are in `PostNormalizer::stripHashtags()` and the pills are drawn by `TextPost.tsx`.
+How Bloom shows the hashtags in a post. The rules are in `PostNormalizer` (`stripHashtags()`, `mastodonHashtags()` and `blueskyHashtags()`), and the pills are drawn by `HashtagPills.tsx`. They are the same for Mastodon and Bluesky.
+
+## What counts as a hashtag
+
+Only what the network says is one: the `tags` a Mastodon server sends with the post, or the parts of the text that Bluesky marks as hashtags. Bloom doesn't look for `#` itself, so "#1" or the "#about" at the end of a URL isn't treated as a hashtag.
 
 ## In the text
 
@@ -12,21 +16,15 @@ Hashtags are removed from a post's text only when they are clearly labels:
 
 Every other hashtag stays as written, because the sentence may need it. That includes a single one at the end with no punctuation before it, such as "I'm learning the #theremin".
 
+In the boxes that show a replied-to or quoted post, every hashtag stays in the text, because those boxes have no pills.
+
 ## As pills
 
-Every hashtag in a post is listed in its `hashtags` field, in lower case and without duplicates, whether or not it stays in the text. Text posts show these as pills beside the post, and the queue shows them under each entry.
+Every hashtag in a post gets a pill, in lower case and without duplicates, whether or not it stays in the text.
 
-| | Mastodon | Bluesky |
-|---|---|---|
-| Where the list comes from | The `tags` the server sends | Anything that looks like a hashtag in the post's text |
-| Where a pill links to | The tag's page on the instance the post was fetched from | A Bluesky search for the tag |
+* **Text posts:** beside the text.
+* **Posts with images or video:** under the caption. The front page shows only the first row, to save space.
+* **Posts with only a link, poll, reply or quote:** underneath.
+* **The queue:** under each entry.
 
-## Where the treatment differs
-
-| | Mastodon text | Bluesky text | Pills |
-|---|---|---|---|
-| Text post | Labels removed | Labels removed | Beside the post |
-| Post with images or video | Labels removed | Labels removed | In the queue only |
-| Replied-to or quoted post | Labels removed | All hashtags kept | None |
-
-Because Bluesky's list comes from the text, it can include things that aren't hashtags, such as "#1" or the "#about" at the end of a URL.
+Except in the queue, a pill is a link. Mastodon pills go to the tag's page on the instance the post was fetched from, and Bluesky pills go to a Bluesky search for the tag.

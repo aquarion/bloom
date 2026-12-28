@@ -7,6 +7,7 @@ import type { Post } from '@/types/post';
 import type { ContentBehavior } from '@/types/preferences';
 import { ContextPanel } from './ContextPanel';
 import { CwTag } from './CwTag';
+import { HashtagPills } from './HashtagPills';
 import { LinkCard } from './LinkCard';
 import { PollResults } from './PollResults';
 
@@ -88,6 +89,11 @@ export function PanelsOnlyPost({
                         favicon={post.link_favicon}
                         youtubeId={post.link_youtube_id}
                     />
+                )}
+                {post.hashtags.length > 0 && (
+                    <div className="flex max-w-xl flex-wrap justify-center gap-1">
+                        <HashtagPills hashtags={post.hashtags} />
+                    </div>
                 )}
             </div>
         </div>

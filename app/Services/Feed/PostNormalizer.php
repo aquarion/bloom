@@ -681,9 +681,25 @@ class PostNormalizer
         return trim(preg_replace('/[ \t]{2,}/', ' ', $stripped) ?? $stripped);
     }
 
+    /**
+     * Removes only hashtags used as labels: lines made up of nothing else, a run of two or
+     * more ending the post, or a single one after its final sentence has ended. Any other
+     * hashtag may be a word the sentence needs ("learn the #theremin"), so when unsure it
+     * stays — showing it both inline and as a pill beats losing the word.
+     */
     private function stripHashtags(string $text): string
     {
-        $stripped = preg_replace('/#[\p{L}\p{N}_]+/u', '', $text);
+        $tag = '#[\p{L}\p{N}_]+';
+
+        $stripped = preg_replace(
+            [
+                "/^[ \t]*{$tag}(?:[ \t]+{$tag})*[ \t]*$/mu",
+                "/(?<!\S){$tag}(?:\s+{$tag})+\s*\z/u",
+                "/[.!?…][\"'”’)\]]*\K\s+{$tag}\s*\z/u",
+            ],
+            '',
+            $text
+        );
 
         if ($stripped === null) {
             return $text;

@@ -82,7 +82,7 @@ export function TextPost({
         // rewrites the DOM, as it strips any inline colour spans.
         // Exclude @mentions (PostNormalizer keeps inline mentions in the body by
         // design — see MentionClassifier::ROLE_INLINE) and #hashtags (PostNormalizer
-        // always strips these; any that appear are from posts not yet re-normalized).
+        // keeps those that are part of a sentence — see stripHashtags).
         const highlight =
             colors?.highlight ?? postColors(post.author_handle).highlight;
         const { highlights } = computeParagraphHighlights({

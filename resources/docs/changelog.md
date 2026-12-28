@@ -1,9 +1,13 @@
 ---
 title: Changelog
-last_updated: "2026-12-26"
+last_updated: "2026-12-28"
 ---
 
 Notable changes to the Bloom application, newest first.
+
+## 2026-12-28
+
+- **Reduce Motion stills backgrounds and avatars** — with Reduce Motion on (or your device asking for it), animated banner backgrounds and avatars stay still, and the background no longer crossfades between posts.
 
 ## 2026-12-26 — Milestone 1.19.3
 

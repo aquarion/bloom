@@ -12,6 +12,7 @@ A full-screen, auto-advancing social media reader for Mastodon and Bluesky. Desi
 - Media backgrounds for image posts
 - Reply context shown as a quote above the reply body
 - Long URLs truncated to keep the display readable
+- Hashtags shown as pills beside the post ([how hashtags are handled](docs/hashtags.md))
 - Pause/resume with the in-feed button
 - Progress bar counts down to the next post
 

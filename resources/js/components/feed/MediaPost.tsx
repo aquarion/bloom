@@ -6,6 +6,7 @@ import type { Post } from '@/types/post';
 import type { ContentBehavior } from '@/types/preferences';
 import { ContextPanel } from './ContextPanel';
 import { CwTag } from './CwTag';
+import { HashtagPills } from './HashtagPills';
 import { ImageCarousel } from './ImageCarousel';
 import { LinkCard } from './LinkCard';
 import { PollResults } from './PollResults';
@@ -59,11 +60,24 @@ export function MediaPost({
                     }
                     onProgress={onProgress}
                 />
-                {post.body && (
-                    <div className="shrink-0 border-t border-white/10 px-4 py-3 text-sm leading-snug text-white/80">
-                        <div data-slot="post-caption">
-                            <EmojiText text={post.body} emojis={post.emojis} />
-                        </div>
+                {(post.body || post.hashtags.length > 0) && (
+                    <div className="flex shrink-0 flex-col gap-2 border-t border-white/10 px-4 py-3 text-sm leading-snug text-white/80">
+                        {post.body && (
+                            <div data-slot="post-caption">
+                                <EmojiText
+                                    text={post.body}
+                                    emojis={post.emojis}
+                                />
+                            </div>
+                        )}
+                        {post.hashtags.length > 0 && (
+                            <div
+                                data-slot="post-hashtags"
+                                className="flex flex-wrap gap-1"
+                            >
+                                <HashtagPills hashtags={post.hashtags} />
+                            </div>
+                        )}
                     </div>
                 )}
                 {post.poll && (

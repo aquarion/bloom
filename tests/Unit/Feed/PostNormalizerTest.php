@@ -2044,6 +2044,7 @@ it('extracts bluesky hashtags from post text and strips them from body', functio
             'uri' => 'at://did:plc:abc/app.bsky.feed.post/xyz',
             'record' => [
                 'text' => 'Great hike today #hiking #nature',
+                'facets' => blueskyTagFacets('Great hike today #hiking #nature'),
                 '$type' => 'app.bsky.feed.post',
                 'createdAt' => '2024-01-15T10:00:00.000Z',
             ],
@@ -2079,7 +2080,7 @@ it('lowercases mastodon hashtags', function () {
 
     expect($post['hashtags'])->toBe([
         ['tag' => 'foobar', 'url' => 'https://mastodon.example/tags/foobar'],
-    ])->and($post['body'])->toBe('post');
+    ])->and($post['body'])->toBe('post #FooBar');
 });
 
 it('falls back to bluesky-style hashtag urls when the mastodon host is empty', function () {
@@ -2127,6 +2128,7 @@ it('lowercases bluesky hashtags', function () {
             'uri' => 'at://did:plc:abc/app.bsky.feed.post/xyz',
             'record' => [
                 'text' => 'post #FooBar',
+                'facets' => blueskyTagFacets('post #FooBar'),
                 'createdAt' => '2024-01-15T10:00:00.000Z',
             ],
             'author' => ['displayName' => 'Alice', 'handle' => 'alice.bsky.social', 'avatar' => ''],
@@ -2138,7 +2140,7 @@ it('lowercases bluesky hashtags', function () {
 
     expect($post['hashtags'])->toBe([
         ['tag' => 'foobar', 'url' => 'https://bsky.app/search?q=%23foobar'],
-    ])->and($post['body'])->toBe('post');
+    ])->and($post['body'])->toBe('post #FooBar');
 });
 
 it('strips bare domain urls with paths from mastodon post body', function () {
@@ -2173,6 +2175,162 @@ it('collapses blank lines left by stripping a hashtag-only paragraph', function 
     $post = (new PostNormalizer)->fromMastodon($status, 'mastodon.example');
 
     expect($post['body'])->toBe('Great post today');
+});
+
+/**
+ * The facets Bluesky's own clients attach to the hashtags in a post.
+ *
+ * @return array<int, array{index: array{byteStart: int, byteEnd: int}, features: array<int, array{'$type': string, tag: string}>}>
+ */
+function blueskyTagFacets(string $text): array
+{
+    preg_match_all('/#(\w+)/', $text, $matches, PREG_OFFSET_CAPTURE);
+
+    return array_map(fn (array $match, array $tag) => [
+        'index' => ['byteStart' => $match[1], 'byteEnd' => $match[1] + strlen($match[0])],
+        'features' => [['$type' => 'app.bsky.richtext.facet#tag', 'tag' => $tag[0]]],
+    ], $matches[0], $matches[1]);
+}
+
+dataset('hashtags in post text', [
+    'mid-sentence' => ['Help me learn to play the #theremin? I got one!', 'Help me learn to play the #theremin? I got one!'],
+    'opening a sentence' => ['#Theremin players, help!', '#Theremin players, help!'],
+    'last word of an unfinished sentence' => ["I'm learning the #theremin", "I'm learning the #theremin"],
+    'last word of a finished sentence' => ["I'm learning the #theremin.", "I'm learning the #theremin."],
+    'inline and trailing' => ['My #theremin is here. #music #synths', 'My #theremin is here.'],
+    'run at the end' => ['Lovely day #sunny #outdoors', 'Lovely day'],
+    'single tag after the final sentence' => ['Is it sunny? #weather', 'Is it sunny?'],
+    'single tag after a quoted sentence' => ['She said "hello." #greetings', 'She said "hello."'],
+    'line of tags between paragraphs' => ["First\n#one #two\nLast", "First\n\nLast"],
+    'nothing but tags' => ['#one #two', ''],
+]);
+
+it('only strips label hashtags from a mastodon body', function (string $text, string $expected) {
+    preg_match_all('/#(\w+)/', $text, $matches);
+    $content = preg_replace('/#(\w+)/', '<a href="https://mastodon.example/tags/$1" class="mention hashtag" rel="tag">#<span>$1</span></a>', $text);
+
+    $post = (new PostNormalizer)->fromMastodon([
+        'id' => '1',
+        'content' => '<p>'.str_replace("\n", '<br>', $content).'</p>',
+        'created_at' => '2024-01-15T10:00:00.000Z',
+        'url' => 'https://mastodon.example/@user/1',
+        'account' => ['display_name' => 'User', 'acct' => 'user', 'avatar' => ''],
+        'media_attachments' => [],
+        'tags' => array_map(fn (string $name) => ['name' => $name], $matches[1]),
+    ], 'mastodon.example');
+
+    expect($post['body'])->toBe($expected);
+})->with('hashtags in post text');
+
+it('only strips label hashtags from a bluesky body', function (string $text, string $expected) {
+    $post = (new PostNormalizer)->fromBluesky([
+        'post' => [
+            'uri' => 'at://did:plc:abc/app.bsky.feed.post/xyz',
+            'record' => ['text' => $text, 'createdAt' => '2024-01-15T10:00:00.000Z', 'facets' => blueskyTagFacets($text)],
+            'author' => ['displayName' => 'Alice', 'handle' => 'alice.bsky.social', 'avatar' => ''],
+            'embed' => null,
+        ],
+    ]);
+
+    expect($post['body'])->toBe($expected);
+})->with('hashtags in post text');
+
+it('keeps every hashtag in mastodon reply and quote boxes, which have no pills', function () {
+    $status = [
+        'id' => '1',
+        'content' => '<p>I play the #theremin. #music #synths</p>',
+        'created_at' => '2024-01-15T10:00:00.000Z',
+        'url' => 'https://mastodon.example/@user/1',
+        'account' => ['display_name' => 'User', 'acct' => 'user', 'avatar' => ''],
+        'media_attachments' => [],
+        'tags' => [['name' => 'theremin'], ['name' => 'music'], ['name' => 'synths']],
+    ];
+
+    $post = (new PostNormalizer)->fromMastodon($status, 'mastodon.example', $status, '', $status);
+
+    expect($post['body'])->toBe('I play the #theremin.')
+        ->and($post['reply_to']['body'])->toBe('I play the #theremin. #music #synths')
+        ->and($post['quoted_post']['body'])->toBe('I play the #theremin. #music #synths');
+});
+
+it('only treats text as a bluesky hashtag when bluesky marks it as one', function () {
+    $text = 'See https://example.com/#about. #foo-bar #1';
+    $tagStart = strpos($text, '#foo-bar');
+
+    $post = (new PostNormalizer)->fromBluesky([
+        'post' => [
+            'uri' => 'at://did:plc:abc/app.bsky.feed.post/xyz',
+            'record' => [
+                'text' => $text,
+                'createdAt' => '2024-01-15T10:00:00.000Z',
+                'facets' => [[
+                    'index' => ['byteStart' => $tagStart, 'byteEnd' => $tagStart + strlen('#foo-bar')],
+                    'features' => [['$type' => 'app.bsky.richtext.facet#tag', 'tag' => 'foo-bar']],
+                ]],
+            ],
+            'author' => ['displayName' => 'Alice', 'handle' => 'alice.bsky.social', 'avatar' => ''],
+            'embed' => null,
+        ],
+    ]);
+
+    expect(array_column($post['hashtags'], 'tag'))->toBe(['foo-bar'])
+        ->and($post['body'])->toBe('See #foo-bar #1');
+});
+
+it('strips label hashtags on either side of a trailing mastodon mention', function (string $text) {
+    $post = (new PostNormalizer)->fromMastodon([
+        'id' => '1',
+        'content' => "<p>{$text}</p>",
+        'created_at' => '2024-01-15T10:00:00.000Z',
+        'url' => 'https://mastodon.example/@user/1',
+        'account' => ['display_name' => 'User', 'acct' => 'user', 'avatar' => ''],
+        'media_attachments' => [],
+        'mentions' => [['username' => 'bob', 'acct' => 'bob@other.example', 'url' => 'https://other.example/@bob']],
+        'tags' => [['name' => 'sunny'], ['name' => 'outdoors']],
+    ], 'mastodon.example');
+
+    expect($post['body'])->toBe('Lovely day')
+        ->and($post['chip_mentions'])->toHaveCount(1);
+})->with([
+    'before the mention' => ['Lovely day #sunny #outdoors @bob'],
+    'after the mention' => ['Lovely day @bob #sunny #outdoors'],
+]);
+
+it('ignores malformed bluesky hashtag facets', function (mixed $tag) {
+    $post = (new PostNormalizer)->fromBluesky([
+        'post' => [
+            'uri' => 'at://did:plc:abc/app.bsky.feed.post/xyz',
+            'record' => [
+                'text' => 'Hello',
+                'createdAt' => '2024-01-15T10:00:00.000Z',
+                'facets' => [['features' => [['$type' => 'app.bsky.richtext.facet#tag', 'tag' => $tag]]]],
+            ],
+            'author' => ['displayName' => 'Alice', 'handle' => 'alice.bsky.social', 'avatar' => ''],
+            'embed' => null,
+        ],
+    ]);
+
+    expect($post['hashtags'])->toBe([])
+        ->and($post['body'])->toBe('Hello');
+})->with([
+    'array' => [['sunny']],
+    'null' => [null],
+    'empty string' => [''],
+]);
+
+it('keeps a label in the text when it has no pill', function () {
+    $post = (new PostNormalizer)->fromMastodon([
+        'id' => '1',
+        'content' => '<p>We did it. #1</p>',
+        'created_at' => '2024-01-15T10:00:00.000Z',
+        'url' => 'https://mastodon.example/@user/1',
+        'account' => ['display_name' => 'User', 'acct' => 'user', 'avatar' => ''],
+        'media_attachments' => [],
+        'tags' => [],
+    ], 'mastodon.example');
+
+    expect($post['hashtags'])->toBe([])
+        ->and($post['body'])->toBe('We did it. #1');
 });
 
 it('sets cw_text from mastodon spoiler_text', function () {
@@ -2746,8 +2904,8 @@ it('keeps bluesky mention byte offsets correct when a multibyte character preced
     // '🎉' is 4 bytes in UTF-8. If hashtag-stripping ran before mention classification,
     // the #test hashtag's removal would shift byte offsets for anything after it,
     // corrupting the mention's byteStart/byteEnd and stripping the wrong text.
-    $text = '🎉 #test check this out @alice.bsky.social';
-    $mentionByteStart = strlen('🎉 #test check this out ');
+    $text = "🎉\n#test\ncheck this out @alice.bsky.social";
+    $mentionByteStart = strlen("🎉\n#test\ncheck this out ");
     $mentionByteEnd = $mentionByteStart + strlen('@alice.bsky.social');
 
     $feedPost = [
@@ -2758,6 +2916,7 @@ it('keeps bluesky mention byte offsets correct when a multibyte character preced
                 'text' => $text,
                 'createdAt' => '2024-01-15T10:00:00.000Z',
                 'facets' => [
+                    ...blueskyTagFacets($text),
                     [
                         'index' => ['byteStart' => $mentionByteStart, 'byteEnd' => $mentionByteEnd],
                         'features' => [['$type' => 'app.bsky.richtext.facet#mention', 'did' => 'did:plc:alice']],
@@ -2769,7 +2928,7 @@ it('keeps bluesky mention byte offsets correct when a multibyte character preced
 
     $post = (new PostNormalizer)->fromBluesky($feedPost);
 
-    expect($post['body'])->toBe('🎉 check this out')
+    expect($post['body'])->toBe("🎉\n\ncheck this out")
         ->and($post['chip_mentions'])->toHaveCount(1)
         ->and($post['chip_mentions'][0]['profile_url'])->toBe('did:plc:alice');
 });

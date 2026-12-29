@@ -266,7 +266,7 @@ it("interleaves a slower account's post into the correct chronological position 
     );
 });
 
-it('preserves a skipTo-reordered queue when a later streamed dispatch interleaves new posts', async () => {
+it('keeps skipped posts out of the queue when a later streamed dispatch interleaves new posts', async () => {
     let resolveSecond: (value: unknown) => void = () => {};
     const second = new Promise((resolve) => {
         resolveSecond = resolve;
@@ -302,19 +302,14 @@ it('preserves a skipTo-reordered queue when a later streamed dispatch interleave
     await waitFor(() => expect(result.current.current?.id).toBe('x-new'));
     expect(result.current.queue.map((p) => p.id)).toEqual(['x-mid', 'x-old']);
 
-    // User jumps to x-old before account 2 has resolved, reordering the
-    // queue out of chronological order.
+    // User jumps to x-old before account 2 has resolved, skipping x-mid.
     act(() => result.current.skipTo('x-old'));
-    expect(result.current.queue.map((p) => p.id)).toEqual(['x-old', 'x-mid']);
+    expect(result.current.queue.map((p) => p.id)).toEqual(['x-old']);
 
     resolveSecond(undefined);
     await waitFor(() => expect(result.current.loadedAccounts).toBe(2));
 
-    // The skipTo-established order must survive the later streamed merge —
-    // y-new gets slotted in without disturbing x-old-before-x-mid.
-    const ids = result.current.queue.map((p) => p.id);
-    expect(ids.indexOf('x-old')).toBeLessThan(ids.indexOf('x-mid'));
-    expect(ids).toContain('y-new');
+    expect(result.current.queue.map((p) => p.id)).toEqual(['y-new', 'x-old']);
 });
 
 it('deduplicates a post that arrives from a second account after the first has already been queued', async () => {
@@ -1052,7 +1047,7 @@ it('canGoBack returns to false once history is exhausted by goBack', async () =>
     expect(result.current.canGoBack).toBe(false);
 });
 
-it('skipTo reorders the target post to the front of the queue', async () => {
+it('skipTo puts the target post next, without the posts before it', async () => {
     vi.mocked(axios.get).mockResolvedValue({
         data: {
             posts: [makePost('1'), makePost('2'), makePost('3'), makePost('4')],
@@ -1066,10 +1061,10 @@ it('skipTo reorders the target post to the front of the queue', async () => {
     act(() => result.current.skipTo('3'));
 
     expect(result.current.current?.id).toBe('1');
-    expect(result.current.queue.map((p) => p.id)).toEqual(['3', '2', '4']);
+    expect(result.current.queue.map((p) => p.id)).toEqual(['3', '4']);
 });
 
-it('skipTo followed by advance moves straight to the target post', async () => {
+it('skipTo followed by advance carries on from the target post', async () => {
     vi.mocked(axios.get).mockResolvedValue({
         data: {
             posts: [makePost('1'), makePost('2'), makePost('3'), makePost('4')],
@@ -1084,7 +1079,31 @@ it('skipTo followed by advance moves straight to the target post', async () => {
     act(() => result.current.advance());
 
     expect(result.current.current?.id).toBe('3');
-    expect(result.current.queue.map((p) => p.id)).toEqual(['2', '4']);
+    expect(result.current.queue.map((p) => p.id)).toEqual(['4']);
+});
+
+it('goBack after a skip returns to where you were, then the skipped posts', async () => {
+    vi.mocked(axios.get).mockResolvedValue({
+        data: {
+            posts: [makePost('1'), makePost('2'), makePost('3'), makePost('4')],
+            next_cursor: null,
+        },
+    });
+
+    const { result } = renderHook(() => useFeedQueue({ accounts: oneAccount }));
+
+    await waitFor(() => expect(result.current.current?.id).toBe('1'));
+    act(() => result.current.skipTo('4'));
+    act(() => result.current.advance());
+
+    const visited: (string | undefined)[] = [];
+
+    while (result.current.canGoBack) {
+        act(() => result.current.goBack());
+        visited.push(result.current.current?.id);
+    }
+
+    expect(visited).toEqual(['1', '3', '2']);
 });
 
 it('skipTo targeting the current post is a no-op', async () => {

@@ -76,3 +76,24 @@ it('leaves reduceMotion null on the feed page until the user chooses', function 
         ->where('reduceMotion', null)
     );
 });
+
+it('renders the feed page in sequential mode', function () {
+    $user = User::factory()->withPasskey()->create();
+
+    $this->actingAs($user)->withoutVite()->get('/feed/sequential')
+        ->assertInertia(fn ($page) => $page->component('feed', false)
+            ->where('mode', 'sequential')
+            ->has('accounts')
+        );
+});
+
+it('renders the ordinary feed in standard mode', function () {
+    $user = User::factory()->withPasskey()->create();
+
+    $this->actingAs($user)->withoutVite()->get(route('feed'))
+        ->assertInertia(fn ($page) => $page->where('mode', 'standard'));
+});
+
+it('redirects guests from sequential mode to login', function () {
+    $this->get(route('feed.sequential'))->assertRedirect(route('login'));
+});

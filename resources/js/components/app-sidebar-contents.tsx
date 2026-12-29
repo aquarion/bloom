@@ -2,6 +2,7 @@ import { Link, router, usePage } from '@inertiajs/react';
 import {
     CircleAlert,
     FolderGit2,
+    ListOrdered,
     LogOut,
     Rss,
     ShieldCheck,
@@ -25,6 +26,7 @@ import { cleanupMobileNavigation } from '@/hooks/use-mobile-navigation';
 import { feed, logout } from '@/routes';
 import { edit as connectionsEdit } from '@/routes/connections';
 import { show as docsShow } from '@/routes/docs';
+import { sequential } from '@/routes/feed';
 import { edit as feedSettingsEdit } from '@/routes/feed/settings';
 import { edit as profileEdit } from '@/routes/profile';
 import { edit as securityEdit } from '@/routes/security';
@@ -48,6 +50,11 @@ const platformNavItems: NavItem[] = [
         title: 'Feed',
         href: feed(),
         icon: Rss,
+    },
+    {
+        title: 'Sequential',
+        href: sequential(),
+        icon: ListOrdered,
     },
     {
         title: 'Accounts',

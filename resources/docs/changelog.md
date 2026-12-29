@@ -5,6 +5,11 @@ last_updated: "2026-12-29"
 
 Notable changes to the Bloom application, newest first.
 
+## 2026-12-29 — Milestone 1.21 - Sequential mode
+
+- **Sequential mode** — a new item in the left bar plays your timeline in order. It starts with the latest posts from each account, oldest first, then stays live and adds new posts to the end as they arrive. When you've caught up, the last post stays up until there's a new one.
+- **Jump ahead in the queue** — clicking a post in the queue now carries on from there. Before, the feed went back to the posts you'd jumped over. They're now behind you, so Previous can still reach them.
+
 ## 2026-12-28 — Milestone 1.20 - Reduced Motion support
 
 - **Fixed** — hashtags used as part of a sentence were removed from the post's text, leaving a gap where the word should be. They now stay in the sentence. Hashtags listed at the end of a post are still left out of the text.

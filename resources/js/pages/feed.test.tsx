@@ -6,8 +6,10 @@ import {
     waitFor,
 } from '@testing-library/react';
 import axios from 'axios';
+import { gsap } from 'gsap';
 import type { ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PostBackground } from '@/components/feed/PostBackground';
 import { PostContent } from '@/components/feed/PostContent';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 import type { CwCategory, Post } from '@/types/post';
@@ -32,7 +34,7 @@ vi.mock('gsap', () => ({
 }));
 
 vi.mock('@/components/feed/PostBackground', () => ({
-    PostBackground: () => null,
+    PostBackground: vi.fn(() => null),
 }));
 vi.mock('@/components/feed/PostContent', () => ({
     PostContent: vi.fn(() => null),
@@ -103,6 +105,7 @@ const makePost = (id: string, created_at?: string): Post => ({
 const oneAccount = [{ id: 1 }];
 
 const defaultProps = {
+    mode: 'standard' as const,
     accounts: oneAccount,
     feedBufferSize: 200,
     debugEnabled: false,
@@ -245,5 +248,280 @@ describe('Feed', () => {
         act(() => lastProps?.onReady?.());
 
         expect(overlay).toHaveClass('opacity-0');
+    });
+});
+
+describe('Feed in sequential mode', () => {
+    it("says you're up to date when there is nothing to play", async () => {
+        vi.mocked(axios.get).mockResolvedValue({
+            data: { posts: [], next_cursor: null },
+        });
+        render(<Feed {...defaultProps} mode="sequential" />);
+
+        expect(
+            await screen.findByText("You're up to date"),
+        ).toBeInTheDocument();
+        expect(
+            screen.getByText('New posts will appear here as they arrive.'),
+        ).toBeInTheDocument();
+        expect(
+            screen.queryByText(/No posts — connect an account/),
+        ).not.toBeInTheDocument();
+    });
+
+    it('keeps navigation available while waiting', async () => {
+        vi.mocked(axios.get).mockResolvedValue({
+            data: { posts: [], next_cursor: null },
+        });
+        render(<Feed {...defaultProps} mode="sequential" />);
+
+        fireEvent.click(
+            await screen.findByRole('button', { name: 'Open navigation' }),
+        );
+        expect(screen.getByTestId('sidebar-panel')).toHaveAttribute(
+            'data-open',
+            'true',
+        );
+    });
+
+    it('does not claim to be up to date when no account can be reached', async () => {
+        vi.mocked(axios.get).mockRejectedValue(new Error('down'));
+        render(<Feed {...defaultProps} mode="sequential" />);
+
+        expect(
+            await screen.findByText('Trying to reach your accounts…'),
+        ).toBeInTheDocument();
+        expect(screen.queryByText("You're up to date")).not.toBeInTheDocument();
+    });
+
+    it('asks for an account when none is connected', () => {
+        render(<Feed {...defaultProps} accounts={[]} mode="sequential" />);
+        expect(
+            screen.getByText(/No posts — connect an account/),
+        ).toBeInTheDocument();
+    });
+
+    it('plays the oldest post first', async () => {
+        vi.mocked(axios.get).mockResolvedValue({
+            data: {
+                posts: [
+                    makePost('new', '2026-06-01T12:00:00Z'),
+                    makePost('old', '2026-06-01T11:00:00Z'),
+                ],
+                next_cursor: null,
+            },
+        });
+        vi.mocked(PostContent).mockClear();
+        render(<Feed {...defaultProps} mode="sequential" />);
+
+        await waitFor(() => expect(PostContent).toHaveBeenCalled());
+        expect(vi.mocked(PostContent).mock.lastCall?.[0].post.id).toBe('old');
+    });
+
+    it('puts the next queued post behind the current one', async () => {
+        vi.mocked(axios.get).mockResolvedValue({
+            data: {
+                posts: [
+                    makePost('new', '2026-06-01T12:00:00Z'),
+                    makePost('old', '2026-06-01T11:00:00Z'),
+                ],
+                next_cursor: null,
+            },
+        });
+        vi.mocked(PostBackground).mockClear();
+        render(<Feed {...defaultProps} mode="sequential" />);
+
+        await waitFor(() =>
+            expect(
+                vi
+                    .mocked(PostBackground)
+                    .mock.calls.map(([props]) => props.post.id),
+            ).toContain('new'),
+        );
+    });
+
+    describe('while waiting for new posts', () => {
+        const tick = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+        const respondWith = (...posts: Post[]) =>
+            vi.mocked(axios.get).mockResolvedValue({
+                data: { posts, next_cursor: null },
+            });
+
+        beforeEach(() => {
+            vi.useFakeTimers();
+            // Runs the step that swaps the post, which the shared mock skips.
+            vi.mocked(gsap.timeline).mockImplementation((() => {
+                const timeline = {
+                    to: () => timeline,
+                    fromTo: () => timeline,
+                    call: (swap: () => void) => {
+                        swap();
+
+                        return timeline;
+                    },
+                };
+
+                return timeline;
+            }) as never);
+        });
+
+        afterEach(() => {
+            vi.useRealTimers();
+        });
+
+        const next = () =>
+            fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+        const lastPostShown = () => {
+            const calls = vi.mocked(PostContent).mock.calls;
+
+            return calls[calls.length - 1][0].post.id;
+        };
+
+        // Separate ticks, because the poll has to render before the timer that
+        // plays what it found can start.
+        const pollAndPlay = async () => {
+            await tick(60_000);
+            await tick(100);
+        };
+
+        it('keeps the last post up and says you are up to date', async () => {
+            respondWith(makePost('a'));
+            render(<Feed {...defaultProps} mode="sequential" />);
+            await tick(0);
+            expect(
+                screen.queryByText("You're up to date"),
+            ).not.toBeInTheDocument();
+
+            next();
+
+            expect(screen.getByText("You're up to date")).toBeInTheDocument();
+            expect(lastPostShown()).toBe('a');
+            // Part of the feed's controls, which only show along with a post.
+            expect(
+                screen.getByRole('button', { name: 'Pause' }),
+            ).toBeInTheDocument();
+        });
+
+        it('moves on by itself when a new post arrives', async () => {
+            respondWith(makePost('a'));
+            render(<Feed {...defaultProps} mode="sequential" />);
+            await tick(0);
+            next();
+
+            respondWith(makePost('b'));
+            await pollAndPlay();
+
+            expect(lastPostShown()).toBe('b');
+            expect(
+                screen.queryByText("You're up to date"),
+            ).not.toBeInTheDocument();
+        });
+
+        it('holds the last post while paused, then moves on when resumed', async () => {
+            respondWith(makePost('a'));
+            render(<Feed {...defaultProps} mode="sequential" />);
+            await tick(0);
+            next();
+            fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+
+            respondWith(makePost('b'));
+            await pollAndPlay();
+            expect(lastPostShown()).toBe('a');
+
+            fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
+            await tick(100);
+            expect(lastPostShown()).toBe('b');
+        });
+
+        it('plays the last post again after going back from it', async () => {
+            respondWith(
+                makePost('b', '2026-06-01T12:00:00Z'),
+                makePost('a', '2026-06-01T11:00:00Z'),
+            );
+            render(<Feed {...defaultProps} mode="sequential" />);
+            await tick(0);
+            next();
+            await tick(1_000);
+            next();
+            expect(screen.getByText("You're up to date")).toBeInTheDocument();
+
+            fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
+            expect(lastPostShown()).toBe('a');
+            await tick(1_000);
+            next();
+
+            expect(lastPostShown()).toBe('b');
+            expect(
+                screen.queryByText("You're up to date"),
+            ).not.toBeInTheDocument();
+        });
+
+        it('takes the loading overlay away for good, even if no post reported ready', async () => {
+            respondWith(makePost('a'));
+            render(<Feed {...defaultProps} mode="sequential" />);
+            await tick(0);
+            const overlay = screen.getByTestId('initial-load-overlay');
+            expect(overlay).toHaveClass('opacity-100');
+
+            next();
+            expect(overlay).toHaveClass('opacity-0');
+
+            respondWith(makePost('b'));
+            await pollAndPlay();
+            expect(overlay).toHaveClass('opacity-0');
+            expect(lastPostShown()).toBe('b');
+        });
+
+        it('does not claim to be up to date once no account can be reached', async () => {
+            respondWith(makePost('a'));
+            render(<Feed {...defaultProps} mode="sequential" />);
+            await tick(0);
+            next();
+
+            vi.mocked(axios.get).mockRejectedValue(new Error('down'));
+            await tick(60_000);
+
+            expect(
+                screen.queryByText("You're up to date"),
+            ).not.toBeInTheDocument();
+            expect(
+                screen.getByText('Trying to reach your accounts…'),
+            ).toBeInTheDocument();
+        });
+
+        it("says you're up to date even if a slow account still hasn't answered", async () => {
+            vi.mocked(axios.get).mockImplementation(((url: string) =>
+                url === '/feed/accounts/1'
+                    ? Promise.resolve({
+                          data: { posts: [makePost('a')], next_cursor: null },
+                      })
+                    : new Promise(() => {})) as never);
+            render(
+                <Feed
+                    {...defaultProps}
+                    accounts={[{ id: 1 }, { id: 2 }]}
+                    mode="sequential"
+                />,
+            );
+            await tick(10_000);
+
+            next();
+
+            expect(screen.getByText("You're up to date")).toBeInTheDocument();
+        });
+
+        it.each([' ', 'k'])('ignores the %j key', async (key) => {
+            respondWith();
+            render(<Feed {...defaultProps} mode="sequential" />);
+            await tick(0);
+
+            fireEvent.keyDown(window, { key });
+
+            respondWith(makePost('b'));
+            await tick(60_000);
+            expect(
+                screen.getByRole('button', { name: 'Pause' }),
+            ).toBeInTheDocument();
+        });
     });
 });

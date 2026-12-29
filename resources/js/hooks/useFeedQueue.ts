@@ -1,5 +1,3 @@
-import { router } from '@inertiajs/react';
-import axios from 'axios';
 import {
     useCallback,
     useEffect,
@@ -9,11 +7,19 @@ import {
     useState,
 } from 'react';
 import { dedupeAgainstHistory } from '@/lib/feedDedup';
-import type { FeedResponse, Post } from '@/types/post';
+import { fetchAccountPage } from '@/lib/fetchAccountPage';
+import type { AccountPage } from '@/lib/fetchAccountPage';
+import {
+    advancePlayback,
+    goBackPlayback,
+    skipToInPlayback,
+} from '@/lib/playback';
+import { shouldSkipPost } from '@/lib/shouldSkipPost';
+import { wait } from '@/lib/wait';
+import type { Post } from '@/types/post';
 import type { ContentBehavior } from '@/types/preferences';
 
 const REFILL_THRESHOLD = 5;
-const HISTORY_CAP = 50;
 // Bounds retries for an account whose fetch keeps erroring — without this, a
 // persistently-failing account (not just a one-off blip) would retry forever
 // on every refill tick, since a failed fetch's cursor deliberately isn't
@@ -24,20 +30,7 @@ const MAX_ACCOUNT_RETRIES = 3;
 // without a pause all the retries would be spent within a brief outage.
 const RETRY_DELAYS_MS = [1000, 5000];
 
-function wait(ms: number): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 type AccountCursors = Record<number, string | null>;
-
-// Raw per-account outcome of a fetch, before the reducer decides whether it
-// should be retried, given up on, or recorded as a successful page.
-type AccountResult = {
-    accountId: number;
-    posts: Post[];
-    nextCursor: string | null;
-    failed: boolean;
-};
 
 type State = {
     path: Post[];
@@ -64,7 +57,7 @@ type Action =
     | {
           type: 'enqueue';
           posts: Post[];
-          results: AccountResult[];
+          results: AccountPage[];
           bufferSize: number;
           // Initial load streams one dispatch per account as each resolves
           // (see the effect below) rather than waiting for all of them —
@@ -77,13 +70,12 @@ type Action =
       };
 
 // `incoming` is sorted newest-first, but `existing` (the current queue)
-// isn't guaranteed to be — skipTo() deliberately reorders it, and an
-// append-only refill (fetchMore) can land in between two streamed initial-
-// load dispatches. So rather than a two-pointer merge that assumes both
-// sides are globally sorted (and would silently misorder anything after
-// the first out-of-order item), each incoming post is inserted just before
-// the first existing post it's newer than or equal to — leaving every
-// other existing post, and any prior reordering, untouched.
+// isn't guaranteed to be — an append-only refill (fetchMore) can land in
+// between two streamed initial-load dispatches. So rather than a two-pointer
+// merge that assumes both sides are globally sorted (and would silently
+// misorder anything after the first out-of-order item), each incoming post is
+// inserted just before the first existing post it's newer than or equal to —
+// leaving every other existing post untouched.
 function mergeSortedByDate(existing: Post[], incoming: Post[]): Post[] {
     const result = [...existing];
 
@@ -104,52 +96,14 @@ function mergeSortedByDate(existing: Post[], incoming: Post[]): Post[] {
 
 function reducer(state: State, action: Action): State {
     switch (action.type) {
-        case 'advance': {
-            if (state.position >= state.path.length) {
-                return state;
-            }
+        case 'advance':
+            return advancePlayback(state);
 
-            let position = state.position + 1;
-            let path = state.path;
+        case 'go_back':
+            return goBackPlayback(state);
 
-            if (position > HISTORY_CAP) {
-                const excess = position - HISTORY_CAP;
-                path = path.slice(excess);
-                position -= excess;
-            }
-
-            return { ...state, path, position };
-        }
-
-        case 'go_back': {
-            if (state.position === 0) {
-                return state;
-            }
-
-            return { ...state, position: state.position - 1 };
-        }
-
-        // Reorders the queue so the target post is immediately next in line
-        // (skipping past whatever was ahead of it) without dropping any
-        // posts — the caller then advance()s into it for the transition.
-        // Only searches the queue, not history: the current post can't
-        // target itself, and re-queuing a past post would resurrect it.
-        case 'skip_to': {
-            const targetIndex = state.path.findIndex(
-                (post, index) =>
-                    index > state.position && post.id === action.postId,
-            );
-
-            if (targetIndex === -1) {
-                return state;
-            }
-
-            const path = [...state.path];
-            const [target] = path.splice(targetIndex, 1);
-            path.splice(state.position + 1, 0, target);
-
-            return { ...state, path };
-        }
+        case 'skip_to':
+            return skipToInPlayback(state, action.postId);
 
         case 'enqueue': {
             const currentPost = state.path[state.position] ?? null;
@@ -220,22 +174,6 @@ function reducer(state: State, action: Action): State {
     }
 }
 
-function shouldSkipPost(
-    post: Post,
-    cwBehavior: ContentBehavior,
-    sensitiveMediaBehavior: ContentBehavior,
-): boolean {
-    if (post.cw_text !== null && cwBehavior === 'skip') {
-        return true;
-    }
-
-    if (post.sensitive_media && sensitiveMediaBehavior === 'skip') {
-        return true;
-    }
-
-    return false;
-}
-
 export function useFeedQueue({
     accounts,
     cwBehavior = 'blur' as ContentBehavior,
@@ -275,55 +213,6 @@ export function useFeedQueue({
     const [loadedAccounts, setLoadedAccounts] = useState(0);
     const totalAccounts = accounts.length;
 
-    const fetchAccount = useCallback(
-        async (
-            accountId: number,
-            cursor: string | null,
-        ): Promise<AccountResult> => {
-            try {
-                const { data } = await axios.get<FeedResponse>(
-                    `/feed/accounts/${accountId}`,
-                    {
-                        params: cursor ? { cursor } : undefined,
-                        headers: { Accept: 'application/json' },
-                    },
-                );
-
-                return {
-                    accountId,
-                    posts: data.posts,
-                    nextCursor: data.next_cursor,
-                    failed: false,
-                };
-            } catch (error) {
-                const status = axios.isAxiosError(error)
-                    ? error.response?.status
-                    : undefined;
-
-                if (status === 401 || status === 419) {
-                    router.visit('/login');
-                } else {
-                    console.error(
-                        '[useFeedQueue] Failed to fetch account',
-                        accountId,
-                        error,
-                    );
-                }
-
-                // Echo back the cursor that was attempted — the reducer
-                // decides whether to retry it or give up, since only it
-                // knows this account's recent failure history.
-                return {
-                    accountId,
-                    posts: [],
-                    nextCursor: cursor,
-                    failed: true,
-                };
-            }
-        },
-        [],
-    );
-
     // The last page attempt made for each account, as cursor plus failure
     // count. Every outcome changes one or the other, so comparing against it
     // stops a refill repeating an attempt that's in flight or already done.
@@ -353,7 +242,7 @@ export function useFeedQueue({
                         : Promise.resolve();
 
                 pause
-                    .then(() => fetchAccount(accountId, cursor))
+                    .then(() => fetchAccountPage(accountId, cursor))
                     .then((result) => {
                         // Append, not sortedMerge: once something's queued, a
                         // refill page shouldn't reorder it out from under the
@@ -368,7 +257,7 @@ export function useFeedQueue({
                     });
             }
         },
-        [fetchAccount, filterPost, bufferSize],
+        [filterPost, bufferSize],
     );
 
     // Initial load: fan out one request per connected account and dispatch
@@ -385,7 +274,7 @@ export function useFeedQueue({
         let cancelled = false;
 
         for (const account of accounts) {
-            fetchAccount(account.id, null).then((result) => {
+            fetchAccountPage(account.id, null).then((result) => {
                 if (cancelled) {
                     return;
                 }
@@ -406,8 +295,8 @@ export function useFeedQueue({
         return () => {
             cancelled = true;
         };
-        // fetchAccount/filterPost are deliberately omitted: including them
-        // would also re-run this effect (and refetch everything) whenever
+        // filterPost is deliberately omitted: including it would
+        // also re-run this effect (and refetch everything) whenever
         // cwBehavior/sensitiveMediaBehavior change, which should only
         // re-filter already-loaded posts, not restart the fetch.
         // eslint-disable-next-line react-hooks/exhaustive-deps, @eslint-react/exhaustive-deps
@@ -448,3 +337,9 @@ export function useFeedQueue({
         failedAccounts,
     };
 }
+
+// `current` is spelled out because it's null once everything has played, which
+// TypeScript can't tell from indexing the path.
+export type FeedQueue = Omit<ReturnType<typeof useFeedQueue>, 'current'> & {
+    current: Post | null;
+};

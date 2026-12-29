@@ -1,0 +1,38 @@
+import type { Post } from '@/types/post';
+
+export function makePost(overrides: Partial<Post> & { id: string }): Post {
+    return {
+        source: 'mastodon',
+        source_handle: '',
+        source_instance: null,
+        author_name: 'Test',
+        author_handle: '@test@example.com',
+        author_avatar: '',
+        author_banner: null,
+        body: overrides.id,
+        media: [],
+        created_at: '2026-06-01T12:00:00Z',
+        original_url: `https://example.com/${overrides.id}`,
+        link_url: null,
+        link_title: null,
+        link_description: null,
+        link_image: null,
+        link_favicon: null,
+        link_youtube_id: null,
+        reply_to: null,
+        quoted_post: null,
+        boosted_by: null,
+        boosted_by_avatar: null,
+        boosted_by_handle: null,
+        boosted_by_created_at: null,
+        emojis: {},
+        hashtags: [],
+        chip_mentions: [],
+        cw_text: null,
+        cw_is_author_level: false,
+        cw_label_source: null,
+        cw_category: null,
+        sensitive_media: false,
+        ...overrides,
+    };
+}

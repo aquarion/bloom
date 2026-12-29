@@ -15,6 +15,7 @@ import {
     skipToInPlayback,
 } from '@/lib/playback';
 import { shouldSkipPost } from '@/lib/shouldSkipPost';
+import { wait } from '@/lib/wait';
 import type { Post } from '@/types/post';
 import type { ContentBehavior } from '@/types/preferences';
 
@@ -28,10 +29,6 @@ const MAX_ACCOUNT_RETRIES = 3;
 // empty queue the refill effect re-fires as soon as a failure lands, so
 // without a pause all the retries would be spent within a brief outage.
 const RETRY_DELAYS_MS = [1000, 5000];
-
-function wait(ms: number): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, ms));
-}
 
 type AccountCursors = Record<number, string | null>;
 
@@ -341,3 +338,9 @@ export function useFeedQueue({
         failedAccounts,
     };
 }
+
+// `current` is spelled out because it's null once everything has played, which
+// TypeScript can't tell from indexing the path.
+export type FeedQueue = Omit<ReturnType<typeof useFeedQueue>, 'current'> & {
+    current: Post | null;
+};

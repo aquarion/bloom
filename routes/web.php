@@ -61,6 +61,7 @@ Route::get('docs/{slug}', [DocsController::class, 'show'])->name('docs.show');
 Route::middleware(['auth', 'passkey.exists'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
     Route::get('feed', [FeedController::class, 'index'])->name('feed');
+    Route::get('feed/sequential', [FeedController::class, 'sequential'])->name('feed.sequential');
     Route::get('feed/accounts/{account}', [FeedAccountController::class, 'show'])->name('feed.accounts.show');
 
     Route::get('auth/passkey/confirm/options', [PasskeyAuthController::class, 'confirmOptions'])

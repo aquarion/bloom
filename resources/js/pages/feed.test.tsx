@@ -8,6 +8,7 @@ import {
 import axios from 'axios';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { PostBackground } from '@/components/feed/PostBackground';
 import { PostContent } from '@/components/feed/PostContent';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 import type { CwCategory, Post } from '@/types/post';
@@ -32,7 +33,7 @@ vi.mock('gsap', () => ({
 }));
 
 vi.mock('@/components/feed/PostBackground', () => ({
-    PostBackground: () => null,
+    PostBackground: vi.fn(() => null),
 }));
 vi.mock('@/components/feed/PostContent', () => ({
     PostContent: vi.fn(() => null),
@@ -103,6 +104,7 @@ const makePost = (id: string, created_at?: string): Post => ({
 const oneAccount = [{ id: 1 }];
 
 const defaultProps = {
+    mode: 'standard' as const,
     accounts: oneAccount,
     feedBufferSize: 200,
     debugEnabled: false,
@@ -245,5 +247,96 @@ describe('Feed', () => {
         act(() => lastProps?.onReady?.());
 
         expect(overlay).toHaveClass('opacity-0');
+    });
+});
+
+describe('Feed in sequential mode', () => {
+    it("says you're up to date when there is nothing to play", async () => {
+        vi.mocked(axios.get).mockResolvedValue({
+            data: { posts: [], next_cursor: null },
+        });
+        render(<Feed {...defaultProps} mode="sequential" />);
+
+        expect(
+            await screen.findByText("You're up to date"),
+        ).toBeInTheDocument();
+        expect(
+            screen.getByText('New posts will appear here as they arrive.'),
+        ).toBeInTheDocument();
+        expect(
+            screen.queryByText(/No posts — connect an account/),
+        ).not.toBeInTheDocument();
+    });
+
+    it('keeps navigation available while waiting', async () => {
+        vi.mocked(axios.get).mockResolvedValue({
+            data: { posts: [], next_cursor: null },
+        });
+        render(<Feed {...defaultProps} mode="sequential" />);
+
+        fireEvent.click(
+            await screen.findByRole('button', { name: 'Open navigation' }),
+        );
+        expect(screen.getByTestId('sidebar-panel')).toHaveAttribute(
+            'data-open',
+            'true',
+        );
+        expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
+    });
+
+    it('does not claim to be up to date when no account can be reached', async () => {
+        vi.mocked(axios.get).mockRejectedValue(new Error('down'));
+        render(<Feed {...defaultProps} mode="sequential" />);
+
+        expect(
+            await screen.findByText('Trying to reach your accounts…'),
+        ).toBeInTheDocument();
+        expect(screen.queryByText("You're up to date")).not.toBeInTheDocument();
+    });
+
+    it('asks for an account when none is connected', () => {
+        render(<Feed {...defaultProps} accounts={[]} mode="sequential" />);
+        expect(
+            screen.getByText(/No posts — connect an account/),
+        ).toBeInTheDocument();
+    });
+
+    it('plays the oldest post first', async () => {
+        vi.mocked(axios.get).mockResolvedValue({
+            data: {
+                posts: [
+                    makePost('new', '2026-06-01T12:00:00Z'),
+                    makePost('old', '2026-06-01T11:00:00Z'),
+                ],
+                next_cursor: null,
+            },
+        });
+        vi.mocked(PostContent).mockClear();
+        render(<Feed {...defaultProps} mode="sequential" />);
+
+        await waitFor(() => expect(PostContent).toHaveBeenCalled());
+        expect(vi.mocked(PostContent).mock.lastCall?.[0].post.id).toBe('old');
+    });
+
+    it('puts the next queued post behind the current one', async () => {
+        vi.mocked(axios.get).mockResolvedValue({
+            data: {
+                posts: [
+                    makePost('new', '2026-06-01T12:00:00Z'),
+                    makePost('old', '2026-06-01T11:00:00Z'),
+                ],
+                next_cursor: null,
+            },
+        });
+        vi.mocked(PostBackground).mockClear();
+        render(<Feed {...defaultProps} mode="sequential" />);
+
+        await waitFor(() =>
+            expect(
+                vi
+                    .mocked(PostBackground)
+                    .mock.calls.map(([props]) => props.post.id),
+            ).toContain('new'),
+        );
     });
 });

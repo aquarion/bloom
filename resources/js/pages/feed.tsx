@@ -1,15 +1,18 @@
 import { Head } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import { BloomSpinner } from '@/components/feed/BloomSpinner';
+import { CaughtUpScreen } from '@/components/feed/CaughtUpScreen';
 import { FeedChrome } from '@/components/feed/FeedChrome';
 import { PostBackground } from '@/components/feed/PostBackground';
 import { PostContent } from '@/components/feed/PostContent';
 import { useAutoAdvance } from '@/hooks/useAutoAdvance';
 import { CwStateProvider } from '@/hooks/useCwState';
 import { useFeedQueue } from '@/hooks/useFeedQueue';
+import type { FeedQueue } from '@/hooks/useFeedQueue';
 import { useFeedTransition } from '@/hooks/useFeedTransition';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
+import { useSequentialQueue } from '@/hooks/useSequentialQueue';
 import { useWakeLock } from '@/hooks/useWakeLock';
 import { registerFeedDebug, setupDebugWindow } from '@/lib/debug';
 import { cn } from '@/lib/utils';
@@ -34,41 +37,69 @@ function AccountFailureBanner({ failedAccounts }: { failedAccounts: number }) {
     );
 }
 
-export default function Feed(props: {
+type FeedMode = 'standard' | 'sequential';
+
+type FeedViewProps = {
+    mode: FeedMode;
     accounts: { id: number }[];
     feedBufferSize: number;
     debugEnabled: boolean;
     cwBehavior: 'skip' | 'blur' | 'show';
     sensitiveMediaBehavior: 'skip' | 'blur' | 'show';
-    cwAuthorWhitelist: string[];
-    cwLabelWhitelist: CwCategory[];
     reduceMotion: boolean | null;
-}) {
+};
+
+export default function Feed(
+    props: FeedViewProps & {
+        cwAuthorWhitelist: string[];
+        cwLabelWhitelist: CwCategory[];
+    },
+) {
+    // Each mode has its own queue hook, and hooks can't be chosen at render
+    // time, so the choice is between components instead.
+    const ModeFeed =
+        props.mode === 'sequential' ? SequentialFeed : StandardFeed;
+
     return (
         <CwStateProvider
             initialAuthorWhitelist={props.cwAuthorWhitelist}
             initialLabelWhitelist={props.cwLabelWhitelist}
         >
-            <FeedView {...props} />
+            <ModeFeed {...props} />
         </CwStateProvider>
     );
 }
 
+function StandardFeed(props: FeedViewProps) {
+    const feedQueue = useFeedQueue({
+        accounts: props.accounts,
+        cwBehavior: props.cwBehavior,
+        sensitiveMediaBehavior: props.sensitiveMediaBehavior,
+        bufferSize: props.feedBufferSize,
+    });
+
+    return <FeedView {...props} feedQueue={feedQueue} />;
+}
+
+function SequentialFeed(props: FeedViewProps) {
+    const feedQueue = useSequentialQueue({
+        accounts: props.accounts,
+        cwBehavior: props.cwBehavior,
+        sensitiveMediaBehavior: props.sensitiveMediaBehavior,
+        bufferSize: props.feedBufferSize,
+    });
+
+    return <FeedView {...props} feedQueue={feedQueue} />;
+}
+
 function FeedView({
-    accounts,
-    feedBufferSize,
+    mode,
+    feedQueue,
     debugEnabled,
     cwBehavior,
     sensitiveMediaBehavior,
     reduceMotion: reduceMotionPreference,
-}: {
-    accounts: { id: number }[];
-    feedBufferSize: number;
-    debugEnabled: boolean;
-    cwBehavior: 'skip' | 'blur' | 'show';
-    sensitiveMediaBehavior: 'skip' | 'blur' | 'show';
-    reduceMotion: boolean | null;
-}) {
+}: FeedViewProps & { feedQueue: FeedQueue }) {
     const {
         current,
         advance,
@@ -79,12 +110,7 @@ function FeedView({
         loadedAccounts,
         totalAccounts,
         failedAccounts,
-    } = useFeedQueue({
-        accounts,
-        cwBehavior,
-        sensitiveMediaBehavior,
-        bufferSize: feedBufferSize,
-    });
+    } = feedQueue;
     const deviceReducesMotion = usePrefersReducedMotion();
     const reduceMotion = reduceMotionPreference ?? deviceReducesMotion;
     const [paused, setPaused] = useState(false);
@@ -197,6 +223,8 @@ function FeedView({
         Escape: handleEscape,
     });
 
+    const title = mode === 'sequential' ? 'Sequential feed' : 'Feed';
+
     if (!current) {
         // Still waiting on one or more accounts' initial fetch — show real
         // progress rather than an indefinite spinner. Once every account has
@@ -213,6 +241,25 @@ function FeedView({
             );
         }
 
+        if (mode === 'sequential' && totalAccounts > 0) {
+            return (
+                <>
+                    <Head title={title} />
+                    <div className="relative flex h-screen w-screen items-center justify-center bg-black text-white">
+                        <AccountFailureBanner failedAccounts={failedAccounts} />
+                        <CaughtUpScreen
+                            unreachable={failedAccounts === totalAccounts}
+                            canGoBack={canGoBack}
+                            onGoBack={handleGoBack}
+                            panelOpen={panelOpen}
+                            onTogglePanel={togglePanel}
+                            onPanelOpenChange={setPanelOpen}
+                        />
+                    </div>
+                </>
+            );
+        }
+
         return (
             <div className="relative flex h-screen items-center justify-center bg-black text-white">
                 <AccountFailureBanner failedAccounts={failedAccounts} />
@@ -223,9 +270,16 @@ function FeedView({
         );
     }
 
+    // nextBackground is captured as the last transition starts, so in sequential
+    // mode it's out of date whenever a post has arrived at the end since then.
+    const backgroundBehind =
+        mode === 'sequential'
+            ? (queue[0] ?? current)
+            : (nextBackground ?? current);
+
     return (
         <>
-            <Head title="Feed" />
+            <Head title={title} />
             <div
                 className="relative h-screen w-screen overflow-hidden bg-black"
                 data-reduce-motion={reduceMotion || undefined}
@@ -234,7 +288,7 @@ function FeedView({
                 {/* Background layer: bottom slot pre-renders next post's background */}
                 <div className="absolute inset-0 z-0">
                     <PostBackground
-                        post={nextBackground ?? current}
+                        post={backgroundBehind}
                         reduceMotion={reduceMotion}
                     />
                     <div ref={bgRef} className="absolute inset-0 bg-black">

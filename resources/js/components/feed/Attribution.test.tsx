@@ -250,6 +250,18 @@ describe('Attribution — who is credited, in what order (#579)', () => {
             ['Alice', 'Quoting', 'Bob', 'Reposted by', 'Carol'],
         ],
         [
+            'a reply that also quotes',
+            {
+                reply_to: replyToBob,
+                quoted_post: {
+                    ...bob,
+                    author_name: 'Dan',
+                    author_handle: '@dan.bsky.social',
+                },
+            },
+            ['Alice', 'Replying to', 'Bob', 'Quoting', 'Dan'],
+        ],
+        [
             'a reposted reply',
             { ...carol, reply_to: replyToBob },
             ['Alice', 'Replying to', 'Bob', 'Reposted by', 'Carol'],
@@ -312,41 +324,47 @@ describe('Attribution — who is credited, in what order (#579)', () => {
         expect(lone.container.querySelector('[data-highlighted]')).toBeNull();
     });
 
-    it('leaves out a boxed author hidden by a content warning until revealed', async () => {
-        const hidden = {
-            ...bob,
-            cw_text: 'rude content',
-            cw_is_author_level: true,
-        };
+    it.each([
+        ['quoted_post', 'Quoting'],
+        ['reply_to', 'Replying to'],
+    ])(
+        'leaves out a %s author hidden by a content warning until revealed',
+        async (field, label) => {
+            const hidden = {
+                ...replyToBob,
+                cw_text: 'rude content',
+                cw_is_author_level: true,
+            };
 
-        function RevealButton() {
-            const { reveal } = useCwState();
+            function RevealButton() {
+                const { reveal } = useCwState();
 
-            return (
-                <button
-                    type="button"
-                    onClick={() => reveal(nestedCwLike(hidden))}
-                >
-                    reveal
-                </button>
+                return (
+                    <button
+                        type="button"
+                        onClick={() => reveal(nestedCwLike(hidden))}
+                    >
+                        reveal
+                    </button>
+                );
+            }
+
+            const user = userEvent.setup();
+            renderWithCw(
+                <>
+                    <Attribution
+                        post={makePost({ [field]: hidden })}
+                        cwBehavior="blur"
+                    />
+                    <RevealButton />
+                </>,
             );
-        }
 
-        const user = userEvent.setup();
-        renderWithCw(
-            <>
-                <Attribution
-                    post={makePost({ quoted_post: hidden })}
-                    cwBehavior="blur"
-                />
-                <RevealButton />
-            </>,
-        );
+            expect(row()).toEqual(['Alice']);
 
-        expect(row()).toEqual(['Alice']);
+            await user.click(screen.getByRole('button', { name: 'reveal' }));
 
-        await user.click(screen.getByRole('button', { name: 'reveal' }));
-
-        expect(row()).toEqual(['Alice', 'Quoting', 'Bob']);
-    });
+            expect(row()).toEqual(['Alice', label, 'Bob']);
+        },
+    );
 });

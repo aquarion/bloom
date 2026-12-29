@@ -1,6 +1,7 @@
 import { Head } from '@inertiajs/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { BloomSpinner } from '@/components/feed/BloomSpinner';
+import { CaughtUpBadge } from '@/components/feed/CaughtUpBadge';
 import { CaughtUpScreen } from '@/components/feed/CaughtUpScreen';
 import { FeedChrome } from '@/components/feed/FeedChrome';
 import { PostBackground } from '@/components/feed/PostBackground';
@@ -124,20 +125,23 @@ function FeedView({
     } = useWakeLock();
     const [readyForPostId, setReadyForPostId] = useState<string | null>(null);
     const animationReady = readyForPostId === current?.id;
-    // readyForPostId is only ever set, never reset, so this stays true for good
-    // once the first post has loaded.
-    const initialLoadComplete = readyForPostId !== null;
-
-    // Sequential mode's waiting screen has nothing to pause. Reaching it also
-    // resumes playback, or posts that arrive later would sit there unplayed.
-    const waiting = mode === 'sequential' && !current;
+    // Sequential mode keeps the last post up once it has played, until another
+    // arrives. `finished` is about the post on screen; `reachedEnd` is for good.
+    const [finished, setFinished] = useState(false);
+    const [reachedEnd, setReachedEnd] = useState(false);
+    // Neither of these is ever reset, so this stays true for good once the
+    // first post has loaded. Media posts and threads never report being ready,
+    // so without reachedEnd the overlay could cover the last post forever.
+    const initialLoadComplete = readyForPostId !== null || reachedEnd;
 
     const handleAdvanced = () => {
         advance();
+        setFinished(false);
+    };
 
-        if (mode === 'sequential' && queue.length === 0) {
-            setPaused(false);
-        }
+    const handleEnd = () => {
+        setFinished(true);
+        setReachedEnd(true);
     };
 
     const {
@@ -156,6 +160,7 @@ function FeedView({
         current,
         queue,
         advance: handleAdvanced,
+        onEnd: mode === 'sequential' ? handleEnd : undefined,
         initialPosts: [],
         reduceMotion,
     });
@@ -175,12 +180,26 @@ function FeedView({
         });
     }, [current, queue, failedAccounts]);
 
+    const hasNext = queue.length > 0;
+    const playArrival = useEffectEvent(handleAdvance);
+
+    useEffect(() => {
+        if (finished && hasNext && !paused) {
+            playArrival();
+        }
+    }, [finished, hasNext, paused]);
+
+    // Nothing is on screen to pause until the first post arrives, and pausing
+    // then would leave it sitting there unplayed.
+    const nothingToPause = mode === 'sequential' && !current;
+
     const handleGoBack = () => {
-        if (waiting && !canGoBack) {
+        if (nothingToPause) {
             return;
         }
 
         goBack();
+        setFinished(finished && !canGoBack);
         resetCarouselProgress();
         setPaused(true);
     };
@@ -213,7 +232,7 @@ function FeedView({
     };
 
     const togglePause = () => {
-        if (!waiting) {
+        if (!nothingToPause) {
             setPaused((p) => !p);
         }
     };
@@ -228,7 +247,7 @@ function FeedView({
 
     const { progress } = useAutoAdvance({
         duration: 8000,
-        paused: paused || !animationReady,
+        paused: paused || !animationReady || finished,
         onAdvance: handleAdvance,
     });
 
@@ -249,11 +268,7 @@ function FeedView({
         // Still waiting on one or more accounts' initial fetch — show real
         // progress rather than an indefinite spinner. Once every account has
         // reported in with nothing to show, this is a genuinely empty feed.
-        // Sequential mode can start without a slow account, so if it has already
-        // played something, it has caught up and isn't still loading.
-        const caughtUp = mode === 'sequential' && canGoBack;
-
-        if (!caughtUp && totalAccounts > 0 && loadedAccounts < totalAccounts) {
+        if (totalAccounts > 0 && loadedAccounts < totalAccounts) {
             return (
                 <div className="relative flex h-screen w-screen flex-col items-center justify-center gap-4 bg-black text-white">
                     <AccountFailureBanner failedAccounts={failedAccounts} />
@@ -273,8 +288,6 @@ function FeedView({
                         <AccountFailureBanner failedAccounts={failedAccounts} />
                         <CaughtUpScreen
                             unreachable={failedAccounts === totalAccounts}
-                            canGoBack={canGoBack}
-                            onGoBack={handleGoBack}
                             panelOpen={panelOpen}
                             onTogglePanel={togglePanel}
                             onPanelOpenChange={setPanelOpen}
@@ -360,9 +373,17 @@ function FeedView({
                     onAdvance={handleAdvance}
                     onSelectPost={handleSelectPost}
                     carouselProgress={carouselProgress}
-                    progress={progress}
+                    progress={finished ? 0 : progress}
                     showHelp={showHelp}
                     cwBehavior={cwBehavior}
+                    badge={
+                        finished &&
+                        !hasNext && (
+                            <CaughtUpBadge
+                                unreachable={failedAccounts === totalAccounts}
+                            />
+                        )
+                    }
                 />
 
                 {/* Loading overlay: covers the first post's load, then fades out for good */}

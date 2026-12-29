@@ -7,12 +7,16 @@ export function useFeedTransition({
     current,
     queue,
     advance,
+    onEnd,
     initialPosts,
     reduceMotion = false,
 }: {
     current: Post | null;
     queue: Post[];
     advance: () => void;
+    // Called instead of moving on when nothing is queued, which leaves the
+    // current post up. Without it, the feed moves on to an empty screen.
+    onEnd?: () => void;
     initialPosts: Post[];
     reduceMotion?: boolean;
 }) {
@@ -45,6 +49,12 @@ export function useFeedTransition({
         const content = contentRef.current;
 
         if (!bg || !content || Date.now() < transitionEndRef.current) {
+            return;
+        }
+
+        if (onEnd && queue.length === 0) {
+            onEnd();
+
             return;
         }
 

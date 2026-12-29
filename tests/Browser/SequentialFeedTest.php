@@ -4,7 +4,7 @@ use App\Models\SocialAccount;
 use App\Models\User;
 use Tests\Support\FakeMastodon;
 
-test('sequential mode plays to the end, then waits with navigation available', function () {
+test('sequential mode keeps the last post up at the end, with a badge', function () {
     $user = User::factory()->withPasskey()->create();
     $account = SocialAccount::factory()->for($user)->create([
         'provider' => 'mastodon',
@@ -12,7 +12,7 @@ test('sequential mode plays to the end, then waits with navigation available', f
         'handle' => '@reader@first.example',
     ]);
     FakeMastodon::fakeTimelines([
-        [$account, [FakeMastodon::status('101', 'The only post', now()->subMinutes(5)->toIso8601String())]],
+        [$account, [FakeMastodon::status('101', 'Evergreen', now()->subMinutes(5)->toIso8601String())]],
     ]);
 
     $this->actingAs($user);
@@ -20,7 +20,7 @@ test('sequential mode plays to the end, then waits with navigation available', f
     visit('/feed/sequential')
         ->click('[aria-label="Next"]')
         ->assertSee("You're up to date")
-        ->click('[aria-label="Open navigation"]')
-        ->assertSee('Sequential')
+        ->wait(1)
+        ->assertSee('Evergreen')
         ->assertNoJavaScriptErrors();
 });

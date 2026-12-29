@@ -282,7 +282,6 @@ describe('Feed in sequential mode', () => {
             'data-open',
             'true',
         );
-        expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
     });
 
     it('does not claim to be up to date when no account can be reached', async () => {
@@ -370,28 +369,118 @@ describe('Feed in sequential mode', () => {
             vi.useRealTimers();
         });
 
-        it('plays new posts after looking back at the last one', async () => {
+        const next = () =>
+            fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+        const lastPostShown = () => {
+            const calls = vi.mocked(PostContent).mock.calls;
+
+            return calls[calls.length - 1][0].post.id;
+        };
+
+        it('keeps the last post up and says you are up to date', async () => {
             respondWith(makePost('a'));
             render(<Feed {...defaultProps} mode="sequential" />);
             await tick(0);
-
-            fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-            fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
             expect(
-                screen.getByRole('button', { name: 'Resume' }),
-            ).toBeInTheDocument();
-            await tick(1_000);
-            fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-            expect(screen.getByText("You're up to date")).toBeInTheDocument();
+                screen.queryByText("You're up to date"),
+            ).not.toBeInTheDocument();
 
-            respondWith(makePost('b'));
-            await tick(60_000);
+            next();
+
+            expect(screen.getByText("You're up to date")).toBeInTheDocument();
+            expect(lastPostShown()).toBe('a');
+            // Part of the feed's controls, which only show along with a post.
             expect(
                 screen.getByRole('button', { name: 'Pause' }),
             ).toBeInTheDocument();
         });
 
-        it("shows it even if a slow account still hasn't answered", async () => {
+        it('moves on by itself when a new post arrives', async () => {
+            respondWith(makePost('a'));
+            render(<Feed {...defaultProps} mode="sequential" />);
+            await tick(0);
+            next();
+
+            respondWith(makePost('b'));
+            await tick(60_000);
+
+            expect(lastPostShown()).toBe('b');
+            expect(
+                screen.queryByText("You're up to date"),
+            ).not.toBeInTheDocument();
+        });
+
+        it('holds the last post while paused, then moves on when resumed', async () => {
+            respondWith(makePost('a'));
+            render(<Feed {...defaultProps} mode="sequential" />);
+            await tick(0);
+            next();
+            fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+
+            respondWith(makePost('b'));
+            await tick(60_000);
+            expect(lastPostShown()).toBe('a');
+
+            fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
+            expect(lastPostShown()).toBe('b');
+        });
+
+        it('plays the last post again after going back from it', async () => {
+            respondWith(
+                makePost('b', '2026-06-01T12:00:00Z'),
+                makePost('a', '2026-06-01T11:00:00Z'),
+            );
+            render(<Feed {...defaultProps} mode="sequential" />);
+            await tick(0);
+            next();
+            await tick(1_000);
+            next();
+            expect(screen.getByText("You're up to date")).toBeInTheDocument();
+
+            fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
+            expect(lastPostShown()).toBe('a');
+            await tick(1_000);
+            next();
+
+            expect(lastPostShown()).toBe('b');
+            expect(
+                screen.queryByText("You're up to date"),
+            ).not.toBeInTheDocument();
+        });
+
+        it('takes the loading overlay away for good, even if no post reported ready', async () => {
+            respondWith(makePost('a'));
+            render(<Feed {...defaultProps} mode="sequential" />);
+            await tick(0);
+            const overlay = screen.getByTestId('initial-load-overlay');
+            expect(overlay).toHaveClass('opacity-100');
+
+            next();
+            expect(overlay).toHaveClass('opacity-0');
+
+            respondWith(makePost('b'));
+            await tick(60_000);
+            expect(overlay).toHaveClass('opacity-0');
+        });
+
+        it('does not claim to be up to date once no account can be reached', async () => {
+            respondWith(makePost('a'));
+            render(<Feed {...defaultProps} mode="sequential" />);
+            await tick(0);
+            next();
+
+            vi.mocked(axios.get).mockRejectedValue(new Error('down'));
+            await tick(60_000);
+
+            expect(
+                screen.queryByText("You're up to date"),
+            ).not.toBeInTheDocument();
+            expect(
+                screen.getByText('Trying to reach your accounts…'),
+            ).toBeInTheDocument();
+        });
+
+        it("says you're up to date even if a slow account still hasn't answered", async () => {
             vi.mocked(axios.get).mockImplementation(((url: string) =>
                 url === '/feed/accounts/1'
                     ? Promise.resolve({
@@ -407,12 +496,9 @@ describe('Feed in sequential mode', () => {
             );
             await tick(10_000);
 
-            fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+            next();
 
             expect(screen.getByText("You're up to date")).toBeInTheDocument();
-            expect(
-                screen.getByRole('button', { name: 'Open navigation' }),
-            ).toBeInTheDocument();
         });
 
         it.each([' ', 'k'])('ignores the %j key', async (key) => {

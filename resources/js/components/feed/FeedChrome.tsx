@@ -8,6 +8,7 @@ import {
     SkipBack,
     SkipForward,
 } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { Attribution } from '@/components/feed/Attribution';
 import { FeedSidebarPanel } from '@/components/feed/FeedSidebarPanel';
 import { KeyboardShortcutsOverlay } from '@/components/feed/KeyboardShortcutsOverlay';
@@ -40,6 +41,7 @@ export function FeedChrome({
     progress,
     showHelp,
     cwBehavior = 'show',
+    badge,
 }: {
     current: Post;
     queue: Post[];
@@ -60,6 +62,7 @@ export function FeedChrome({
     progress: number;
     showHelp: boolean;
     cwBehavior?: ContentBehavior;
+    badge?: ReactNode;
 }) {
     const { appVersion, isProduction } = usePage().props;
 
@@ -119,6 +122,8 @@ export function FeedChrome({
             </div>
 
             <div className="flex-1" />
+
+            {badge && <div className="flex justify-end px-4">{badge}</div>}
 
             <div className="pointer-events-auto flex flex-wrap items-center gap-2 px-4 pt-2 pb-3 md:flex-nowrap">
                 <Attribution

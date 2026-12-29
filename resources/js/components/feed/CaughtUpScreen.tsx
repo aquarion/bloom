@@ -1,21 +1,15 @@
-import { SkipBack } from 'lucide-react';
 import { FeedSidebarPanel } from '@/components/feed/FeedSidebarPanel';
 import { NavMenuIcon } from '@/components/feed/NavMenuIcon';
 
-// Shown when sequential mode has played everything and is waiting for more.
-// FeedChrome needs a post to describe, so this brings the controls that still
-// make sense without one.
+// Shown when sequential mode has nothing to play yet, so there's no post to keep
+// on screen. FeedChrome needs one to describe, so this brings its own navigation.
 export function CaughtUpScreen({
     unreachable,
-    canGoBack,
-    onGoBack,
     panelOpen,
     onTogglePanel,
     onPanelOpenChange,
 }: {
     unreachable: boolean;
-    canGoBack: boolean;
-    onGoBack: () => void;
     panelOpen: boolean;
     onTogglePanel: () => void;
     onPanelOpenChange: (open: boolean) => void;
@@ -46,15 +40,6 @@ export function CaughtUpScreen({
                     </>
                 )}
             </div>
-            <button
-                type="button"
-                onClick={onGoBack}
-                disabled={!canGoBack}
-                className="absolute right-5 bottom-5 flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-white/60 hover:bg-white/20 hover:text-white disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-white/10 disabled:hover:text-white/60"
-                aria-label="Previous"
-            >
-                <SkipBack className="h-4 w-4" />
-            </button>
             <FeedSidebarPanel
                 open={panelOpen}
                 onOpenChange={onPanelOpenChange}

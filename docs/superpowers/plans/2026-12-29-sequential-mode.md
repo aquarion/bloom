@@ -4,7 +4,7 @@
 
 **Goal:** Add a second feed mode that plays the latest page from every account oldest first, then stays live, adding new posts to the end and waiting when it runs out.
 
-**Architecture:** `/feed/sequential` renders the existing `feed` page with `mode: 'sequential'`. The page picks one of two queue hooks and hands the result to the same `FeedView`. A new `useSequentialQueue` hook does the loading and polling, and a pure reducer in `lib/sequentialQueue.ts` does the ordering and de-duplication. No provider, aggregator or database changes.
+**Architecture:** `/feed/sequential` renders the existing `feed` page with `mode: 'sequential'`. The page picks one of two queue hooks and hands the result to the same `FeedView`. A new `useSequentialQueue` hook does the loading and polling, and a pure reducer in `lib/sequentialQueue.ts` does the ordering and de-duplication. No provider or database changes. The aggregator only gains an `in_timeline` mark on posts it folds into a thread.
 
 **Tech Stack:** Laravel 13, Inertia 3, React 19, TypeScript, Wayfinder, axios, Vitest 5, Pest 4 (with browser tests)
 
@@ -217,7 +217,7 @@ export function makePost(overrides: Partial<Post> & { id: string }): Post;
 **Rules the reducer follows for a `page`:**
 
 1. A failed page changes only `settled` and `failed`. A successful one clears `failed` for that account.
-2. Drop posts whose key is in `seen`. If a dropped post has a `thread` and `boosted_by === null`, take its later entries that have the same `author_handle` as the head and aren't in `seen`, and treat each as a post of its own.
+2. Drop posts whose key is in `seen`. If a dropped post has a `thread`, take its entries that are marked `in_timeline` and aren't in `seen`, and treat each as a post of its own. _(Changed after review: the first version went by author, which lost replies from other people the viewer follows.)_
 3. Pass what's left through `dedupeAgainstHistory` against the whole `path`, uncapped, then sort oldest first by `timelineTime`.
 4. If the account isn't in `loaded`, insert each post before the first *unplayed* post with a later `timelineTime`. Otherwise append. Before `started`, the whole `path` is unplayed. After it, only posts beyond `position` are.
 5. Cut the unplayed part to `limit` from the end.

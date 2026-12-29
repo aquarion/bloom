@@ -459,16 +459,34 @@ class FeedAggregator
             return $posts;
         }
 
-        return array_values(array_filter($posts, function (array $post) use ($muteWords) {
-            $body = mb_strtolower($post['body'], 'UTF-8');
-            foreach ($muteWords as $word) {
-                if (mb_strpos($body, mb_strtolower($word, 'UTF-8')) !== false) {
-                    return false;
+        $kept = array_values(array_filter(
+            $posts,
+            fn (array $post) => ! $this->containsMuteWord($post, $muteWords),
+        ));
+
+        // A muted thread entry still plays within its thread, but mustn't be shown by itself.
+        return array_map(function (array $post) use ($muteWords) {
+            foreach ($post['thread'] ?? [] as $i => $entry) {
+                if (($entry['in_timeline'] ?? false) && $this->containsMuteWord($entry, $muteWords)) {
+                    $post['thread'][$i]['in_timeline'] = false;
                 }
             }
 
-            return true;
-        }));
+            return $post;
+        }, $kept);
+    }
+
+    private function containsMuteWord(array $post, array $muteWords): bool
+    {
+        $body = mb_strtolower($post['body'], 'UTF-8');
+
+        foreach ($muteWords as $word) {
+            if (mb_strpos($body, mb_strtolower($word, 'UTF-8')) !== false) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -648,14 +666,7 @@ class FeedAggregator
         }
         unset($post);
 
-        if (empty($consumedUrls)) {
-            return $normalised;
-        }
-
-        return array_values(array_filter(
-            $normalised,
-            fn (array $post) => ! isset($consumedUrls[$post['original_url']]),
-        ));
+        return $this->foldIntoThreads($normalised, $consumedUrls);
     }
 
     /**
@@ -752,12 +763,37 @@ class FeedAggregator
         }
         unset($post);
 
+        return $this->foldIntoThreads($normalised, $consumedUrls);
+    }
+
+    /**
+     * Removes posts that now play as part of a thread, and marks their thread entries with
+     * 'in_timeline'. Sequential mode may have already played the head by the time a reply is
+     * folded into it, and needs to know which entries it would otherwise have shown.
+     *
+     * @param  array<int, array<string, mixed>>  $posts
+     * @param  array<string, true>  $consumedUrls
+     * @return array<int, array<string, mixed>>
+     */
+    private function foldIntoThreads(array $posts, array $consumedUrls): array
+    {
         if (empty($consumedUrls)) {
-            return $normalised;
+            return $posts;
         }
 
+        $timelineUrls = array_flip(array_column($posts, 'original_url'));
+
+        foreach ($posts as &$post) {
+            foreach (array_slice($post['thread'] ?? [], 1, null, true) as $i => $entry) {
+                if ($entry['original_url'] !== '' && isset($timelineUrls[$entry['original_url']])) {
+                    $post['thread'][$i]['in_timeline'] = true;
+                }
+            }
+        }
+        unset($post);
+
         return array_values(array_filter(
-            $normalised,
+            $posts,
             fn (array $post) => ! isset($consumedUrls[$post['original_url']]),
         ));
     }

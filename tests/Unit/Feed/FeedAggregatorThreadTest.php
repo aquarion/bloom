@@ -856,3 +856,84 @@ it('stops looking up bluesky threads once the time is used up', function () {
 
     expect($aggregator->fetch($user)['posts'])->toHaveCount(4);
 });
+
+it('marks the bluesky thread entries that were folded out of the timeline', function () {
+    $user = User::factory()->create();
+    SocialAccount::factory()->create([
+        'user_id' => $user->id,
+        'provider' => 'bluesky',
+        'access_token' => 'token',
+        'handle' => '@me.bsky.social',
+    ]);
+
+    $head = makeBlueskyFeedPost('1', 'did:plc:alice', 'alice.bsky.social', 'hi bob', 1);
+    $followedReply = makeBlueskyFeedPost('2', 'did:plc:bob', 'bob.bsky.social', 'hey alice');
+    $unseenReply = makeBlueskyFeedPost('3', 'did:plc:alice', 'alice.bsky.social', 'how are you');
+
+    $bluesky = Mockery::mock(BlueskyFeedService::class);
+    $bluesky->shouldReceive('getHomeTimeline')->andReturn(['posts' => [$followedReply, $head], 'cursor' => null]);
+    $bluesky->shouldReceive('getPostThread')->andReturn([
+        '$type' => 'app.bsky.feed.defs#threadViewPost',
+        'post' => $head['post'],
+        'replies' => [[
+            '$type' => 'app.bsky.feed.defs#threadViewPost',
+            'post' => $followedReply['post'],
+            'replies' => [[
+                '$type' => 'app.bsky.feed.defs#threadViewPost',
+                'post' => $unseenReply['post'],
+                'replies' => [],
+            ]],
+        ]],
+    ]);
+
+    $aggregator = new FeedAggregator(Mockery::mock(MastodonFeedService::class), $bluesky, app(PostNormalizer::class));
+    $posts = $aggregator->fetch($user)['posts'];
+
+    expect($posts)->toHaveCount(1)
+        ->and(array_map(fn ($entry) => $entry['in_timeline'] ?? false, $posts[0]['thread']))
+        ->toBe([false, true, false]);
+});
+
+it('marks the mastodon thread entries that were folded out of the timeline', function () {
+    $user = User::factory()->create();
+    SocialAccount::factory()->create([
+        'user_id' => $user->id,
+        'provider' => 'mastodon',
+        'instance_url' => 'https://fosstodon.org',
+        'access_token' => 'token',
+        'handle' => '@me@fosstodon.org',
+    ]);
+
+    $head = makeMastodonStatus('1', 'alice', 'part one', null, 1);
+    $inTimeline = makeMastodonStatus('2', 'alice', 'part two', '1');
+    $notInTimeline = makeMastodonStatus('3', 'alice', 'part three', '2');
+
+    $mastodon = Mockery::mock(MastodonFeedService::class);
+    $mastodon->shouldReceive('getHomeTimeline')->andReturn([$inTimeline, $head]);
+    $mastodon->shouldReceive('getStatus')->andReturn(null);
+    $mastodon->shouldReceive('getContext')->andReturn(['ancestors' => [], 'descendants' => [$inTimeline, $notInTimeline]]);
+
+    $aggregator = new FeedAggregator($mastodon, Mockery::mock(BlueskyFeedService::class), app(PostNormalizer::class));
+    $posts = $aggregator->fetch($user)['posts'];
+
+    expect($posts)->toHaveCount(1)
+        ->and(array_map(fn ($entry) => $entry['in_timeline'] ?? false, $posts[0]['thread']))
+        ->toBe([false, true, false]);
+});
+
+it('unmarks thread entries that contain muted words', function () {
+    $aggregator = app(FeedAggregator::class);
+
+    $posts = $aggregator->applyMuteWords([[
+        'body' => 'fine',
+        'thread' => [
+            ['body' => 'fine'],
+            ['body' => 'Win a GIVEAWAY', 'in_timeline' => true],
+            ['body' => 'also fine', 'in_timeline' => true],
+        ],
+    ]], ['giveaway']);
+
+    expect($posts)->toHaveCount(1)
+        ->and(array_map(fn ($entry) => $entry['in_timeline'] ?? false, $posts[0]['thread']))
+        ->toBe([false, false, true]);
+});

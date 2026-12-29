@@ -168,3 +168,26 @@ it('applies the skip preference to polled posts', async () => {
 
     expect(result.current.queue.map((p) => p.id)).toEqual(['b']);
 });
+
+it('applies the skip preference to posts folded into a thread', async () => {
+    let posts = [a];
+    respond(1, () => page(posts));
+
+    const { result } = renderHook(() =>
+        useSequentialQueue({
+            accounts: oneAccount,
+            sensitiveMediaBehavior: 'skip',
+        }),
+    );
+    await tick(0);
+
+    const hidden = makePost({
+        id: 'hidden',
+        sensitive_media: true,
+        in_timeline: true,
+    });
+    posts = [{ ...a, thread: [a, hidden, { ...b, in_timeline: true }] }];
+    await tick(60_000);
+
+    expect(result.current.queue.map((p) => p.id)).toEqual(['b']);
+});

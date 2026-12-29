@@ -49,17 +49,24 @@ export function useSequentialQueue({
 
     const receive = useEffectEvent(
         (accountId: number, posts: Post[], failed: boolean) => {
+            const isSkipped = (post: Post) =>
+                shouldSkipPost(post, cwBehavior, sensitiveMediaBehavior);
+
             dispatch({
                 type: 'page',
                 accountId,
-                posts: posts.filter(
-                    (post) =>
-                        !shouldSkipPost(
-                            post,
-                            cwBehavior,
-                            sensitiveMediaBehavior,
+                posts: posts
+                    .filter((post) => !isSkipped(post))
+                    .map((post) => ({
+                        ...post,
+                        // Skipped replies mustn't be taken out of a thread
+                        // to play by themselves.
+                        thread: post.thread?.map((entry) =>
+                            isSkipped(entry)
+                                ? { ...entry, in_timeline: false }
+                                : entry,
                         ),
-                ),
+                    })),
                 failed,
                 limit: bufferSize,
             });

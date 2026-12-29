@@ -75,29 +75,18 @@ function keysOf(post: Post): string[] {
 }
 
 /**
- * Drops posts that have been queued before. If the author has since added to a
- * thread, the server folds the additions into the first post, so they're taken
- * back out to play by themselves. Other people's replies aren't, nor is anything
- * from a boost, because those wouldn't be in the timeline in their own right.
+ * Drops posts that have been queued before. A reply that arrives later is folded
+ * into the post it follows, which may have already played, so replies that were
+ * in the timeline themselves are taken back out to play by themselves.
  */
 function unseenPosts(posts: Post[], seen: ReadonlySet<string>): Post[] {
-    return posts.flatMap((post) => {
-        if (!seen.has(postKey(post))) {
-            return [post];
-        }
-
-        if (post.boosted_by !== null) {
-            return [];
-        }
-
-        return (post.thread ?? [])
-            .slice(1)
-            .filter(
-                (entry) =>
-                    entry.author_handle === post.author_handle &&
-                    !seen.has(postKey(entry)),
-            );
-    });
+    return posts.flatMap((post) =>
+        seen.has(postKey(post))
+            ? (post.thread ?? []).filter(
+                  (entry) => entry.in_timeline && !seen.has(postKey(entry)),
+              )
+            : [post],
+    );
 }
 
 // Leaves the existing order alone, since skipTo() may have changed it.

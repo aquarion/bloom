@@ -128,6 +128,18 @@ function FeedView({
     // once the first post has loaded.
     const initialLoadComplete = readyForPostId !== null;
 
+    // Sequential mode's waiting screen has nothing to pause. Reaching it also
+    // resumes playback, or posts that arrive later would sit there unplayed.
+    const waiting = mode === 'sequential' && !current;
+
+    const handleAdvanced = () => {
+        advance();
+
+        if (mode === 'sequential' && queue.length === 0) {
+            setPaused(false);
+        }
+    };
+
     const {
         bgRef,
         contentRef,
@@ -143,7 +155,7 @@ function FeedView({
     } = useFeedTransition({
         current,
         queue,
-        advance,
+        advance: handleAdvanced,
         initialPosts: [],
         reduceMotion,
     });
@@ -164,6 +176,10 @@ function FeedView({
     }, [current, queue, failedAccounts]);
 
     const handleGoBack = () => {
+        if (waiting && !canGoBack) {
+            return;
+        }
+
         goBack();
         resetCarouselProgress();
         setPaused(true);
@@ -196,7 +212,11 @@ function FeedView({
         }
     };
 
-    const togglePause = () => setPaused((p) => !p);
+    const togglePause = () => {
+        if (!waiting) {
+            setPaused((p) => !p);
+        }
+    };
     const togglePanel = () => setPanelOpen((o) => !o);
     const toggleHelp = () => setShowHelp((s) => !s);
     const closeHelp = () => setShowHelp(false);

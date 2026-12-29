@@ -6,8 +6,9 @@ import {
     waitFor,
 } from '@testing-library/react';
 import axios from 'axios';
+import { gsap } from 'gsap';
 import type { ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PostBackground } from '@/components/feed/PostBackground';
 import { PostContent } from '@/components/feed/PostContent';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
@@ -338,5 +339,70 @@ describe('Feed in sequential mode', () => {
                     .mock.calls.map(([props]) => props.post.id),
             ).toContain('new'),
         );
+    });
+
+    describe('while waiting for new posts', () => {
+        const tick = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+        const respondWith = (...posts: Post[]) =>
+            vi.mocked(axios.get).mockResolvedValue({
+                data: { posts, next_cursor: null },
+            });
+
+        beforeEach(() => {
+            vi.useFakeTimers();
+            // Runs the step that swaps the post, which the shared mock skips.
+            vi.mocked(gsap.timeline).mockImplementation((() => {
+                const timeline = {
+                    to: () => timeline,
+                    fromTo: () => timeline,
+                    call: (swap: () => void) => {
+                        swap();
+
+                        return timeline;
+                    },
+                };
+
+                return timeline;
+            }) as never);
+        });
+
+        afterEach(() => {
+            vi.useRealTimers();
+        });
+
+        it('plays new posts after looking back at the last one', async () => {
+            respondWith(makePost('a'));
+            render(<Feed {...defaultProps} mode="sequential" />);
+            await tick(0);
+
+            fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+            fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
+            expect(
+                screen.getByRole('button', { name: 'Resume' }),
+            ).toBeInTheDocument();
+            await tick(1_000);
+            fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+            expect(screen.getByText("You're up to date")).toBeInTheDocument();
+
+            respondWith(makePost('b'));
+            await tick(60_000);
+            expect(
+                screen.getByRole('button', { name: 'Pause' }),
+            ).toBeInTheDocument();
+        });
+
+        it.each([' ', 'k'])('ignores the %j key', async (key) => {
+            respondWith();
+            render(<Feed {...defaultProps} mode="sequential" />);
+            await tick(0);
+
+            fireEvent.keyDown(window, { key });
+
+            respondWith(makePost('b'));
+            await tick(60_000);
+            expect(
+                screen.getByRole('button', { name: 'Pause' }),
+            ).toBeInTheDocument();
+        });
     });
 });

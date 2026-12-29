@@ -122,6 +122,11 @@ export interface Post extends CwFields {
      * always null (they're rendered as one sequential group, not as replies-to-each-other).
      */
     thread?: Post[];
+    /**
+     * Only on `thread` entries: true if this post was in the fetched timeline in its own right
+     * before being folded into the thread, and could be shown by itself.
+     */
+    in_timeline?: boolean;
 }
 
 export interface FeedResponse {

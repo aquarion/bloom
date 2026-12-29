@@ -112,27 +112,42 @@ it('resumes when a post arrives after the end', () => {
     expect(state.path[state.position].id).toBe('b');
 });
 
-it("plays an author's new thread posts after the head has been seen", () => {
+it('plays posts folded into a thread after its head has been seen', () => {
     const head = post('head', 1);
-    const reply = post('reply', 2, { author_handle: '@other@example.com' });
-    const more = post('more', 3);
+    const reply = post('reply', 2, {
+        author_handle: '@other@example.com',
+        in_timeline: true,
+    });
+    const more = post('more', 3, { in_timeline: true });
+    const thread = [head, reply, more];
     const state = run(
         createSequentialState(1),
         page(1, [head]),
-        page(1, [{ ...head, thread: [head, reply, more] }]),
-        page(1, [{ ...head, thread: [head, reply, more] }]),
+        page(1, [{ ...head, thread }]),
+        page(1, [{ ...head, thread }]),
     );
-    expect(ids(state)).toEqual(['head', 'more']);
+    expect(ids(state)).toEqual(['head', 'reply', 'more']);
 });
 
-it('does not pull thread posts out of a boost', () => {
-    const head = post('head', 1, { boosted_by: 'Sam' });
+it('leaves out thread posts that were never in the timeline', () => {
+    const head = post('head', 1);
     const state = run(
         createSequentialState(1),
         page(1, [head]),
-        page(1, [{ ...head, thread: [head, post('more', 3)] }]),
+        page(1, [{ ...head, thread: [head, post('stranger', 2)] }]),
     );
     expect(ids(state)).toEqual(['head']);
+});
+
+it('plays posts folded into a boost that has been seen', () => {
+    const head = post('head', 1, { boosted_by: 'Sam' });
+    const more = post('more', 3, { in_timeline: true });
+    const state = run(
+        createSequentialState(1),
+        page(1, [head]),
+        page(1, [{ ...head, thread: [head, more] }]),
+    );
+    expect(ids(state)).toEqual(['head', 'more']);
 });
 
 it('offers posts again later if the queue was full', () => {

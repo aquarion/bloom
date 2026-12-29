@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { postDisplayColors } from '@/lib/post-colors';
+import { cn } from '@/lib/utils';
 import type { Post } from '@/types/post';
 
 const bannerStyle = {
@@ -26,7 +27,12 @@ function StillBanner({ src }: { src: string }) {
 
     useEffect(() => {
         const img = new Image();
+        let cancelled = false;
         img.onload = () => {
+            if (cancelled) {
+                return;
+            }
+
             const canvas = canvasRef.current;
 
             if (!canvas) {
@@ -38,6 +44,11 @@ function StillBanner({ src }: { src: string }) {
             canvas.getContext('2d')?.drawImage(img, 0, 0);
         };
         img.src = src;
+
+        return () => {
+            cancelled = true;
+            img.onload = null;
+        };
     }, [src]);
 
     return (
@@ -72,7 +83,10 @@ export function PostBackground({
                         <img
                             src={post.author_banner}
                             alt=""
-                            className={`${bannerClass}${reduceMotion ? '[image-animation:stopped]' : ''}`}
+                            className={cn(
+                                bannerClass,
+                                reduceMotion && '[image-animation:stopped]',
+                            )}
                             style={bannerStyle}
                         />
                     )}

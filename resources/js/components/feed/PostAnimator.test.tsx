@@ -99,6 +99,52 @@ const makePost = (overrides: Partial<Post> = {}): Post => ({
 });
 
 describe('PostAnimator — image branch', () => {
+    it('renders hashtag links on a post with images', () => {
+        renderWithCw(
+            <PostAnimator
+                post={makePost({
+                    body: '',
+                    media: [makeImage('a.jpg')],
+                    hashtags: [
+                        {
+                            tag: 'sunny',
+                            url: 'https://mastodon.example/tags/sunny',
+                        },
+                    ],
+                })}
+                colors={null}
+            />,
+        );
+
+        expect(screen.getByRole('link', { name: '#sunny' })).toHaveAttribute(
+            'href',
+            'https://mastodon.example/tags/sunny',
+        );
+    });
+
+    it('renders hashtag links on a post with only a link card', () => {
+        renderWithCw(
+            <PostAnimator
+                post={makePost({
+                    body: '',
+                    link_url: 'https://example.com',
+                    hashtags: [
+                        {
+                            tag: 'sunny',
+                            url: 'https://mastodon.example/tags/sunny',
+                        },
+                    ],
+                })}
+                colors={null}
+            />,
+        );
+
+        expect(screen.getByRole('link', { name: '#sunny' })).toHaveAttribute(
+            'href',
+            'https://mastodon.example/tags/sunny',
+        );
+    });
+
     it('renders ImageCarousel when post has media', () => {
         renderWithCw(
             <PostAnimator

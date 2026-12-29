@@ -66,10 +66,7 @@ class PostNormalizer
             'boosted_by_handle' => $boosterAccount ? '@'.$boosterAccount['acct'] : null,
             'boosted_by_created_at' => $boosterAccount ? ($status['created_at'] ?? null) : null,
             'emojis' => $emojis,
-            'hashtags' => $this->hashtagLinks(array_values(array_unique(array_map(
-                fn ($t) => mb_strtolower($t['name'] ?? '', 'UTF-8'),
-                $source['tags'] ?? []
-            ))), 'mastodon', $host),
+            'hashtags' => $this->hashtagLinks($this->mastodonHashtags($source), 'mastodon', $host),
             ...$this->mastodonCwFields($source),
         ];
     }
@@ -92,11 +89,7 @@ class PostNormalizer
         $externalData = $this->blueskyExternalData($post['embed'] ?? null);
         $linkUrl = $externalData['url'] ?? $this->extractFirstLink($text);
 
-        preg_match_all('/#([\p{L}\p{N}_]+)/u', $text, $tagMatches);
-        $hashtags = array_values(array_unique(array_map(
-            fn ($t) => mb_strtolower($t, 'UTF-8'),
-            $tagMatches[1]
-        )));
+        $hashtags = $this->blueskyHashtags($record['facets'] ?? []);
 
         $labelData = $this->blueskyLabels($post);
 
@@ -107,7 +100,7 @@ class PostNormalizer
         $mentionResult = $mentionsEnabled
             ? $this->classifyBlueskyMentions($text, $record['facets'] ?? [], $originDid)
             : ['body' => $text, 'chip_mentions' => []];
-        $body = $this->truncateBody($this->stripHashtags($this->stripUrls($mentionResult['body'])), config('feed.body_limit', 1024));
+        $body = $this->truncateBody($this->stripHashtags($this->stripUrls($mentionResult['body']), $hashtags), config('feed.body_limit', 1024));
 
         return [
             'id' => "bluesky_{$post['uri']}",
@@ -167,8 +160,10 @@ class PostNormalizer
      */
     private function buildMastodonBody(string $content, array $apiMentions, ?array $parentStatus, ?array $quoteStatus, array $source, bool $mentionsEnabled): array
     {
+        $hashtags = $this->mastodonHashtags($source);
+
         if (! $mentionsEnabled) {
-            $extracted = $this->extractBody($content, [], null);
+            $extracted = $this->extractBody($content, [], null, $hashtags);
 
             return [
                 'body' => $this->truncateBody($extracted['body'], config('feed.body_limit', 1024)),
@@ -177,7 +172,7 @@ class PostNormalizer
         }
 
         $originAcct = $parentStatus['account']['acct'] ?? ($source['quote']['quoted_status']['account']['acct'] ?? $quoteStatus['account']['acct'] ?? null);
-        $extracted = $this->extractBody($content, $apiMentions, $originAcct);
+        $extracted = $this->extractBody($content, $apiMentions, $originAcct, $hashtags);
 
         return [
             'body' => $this->truncateBody($extracted['body'], config('feed.body_limit', 1024)),
@@ -186,6 +181,8 @@ class PostNormalizer
     }
 
     /**
+     * Reply and quote boxes have no hashtag pills, so every hashtag stays in the text.
+     *
      * @return array{body: string, chip_mentions: array}
      */
     private function buildNestedMastodonBody(string $content, array $mentions, bool $mentionsEnabled): array
@@ -471,15 +468,25 @@ class PostNormalizer
         return [];
     }
 
-    private function extractBody(string $html, array $apiMentions = [], ?string $originAcct = null): array
+    /**
+     * @param  array<int, string>  $hashtags  Hashtags shown as pills, so their labels can leave the text
+     * @return array{body: string, chip_mentions: array}
+     */
+    private function extractBody(string $html, array $apiMentions = [], ?string $originAcct = null, array $hashtags = []): array
     {
         $withBreaks = $this->breaksToNewlines($html);
         $text = html_entity_decode(strip_tags($withBreaks), ENT_QUOTES | ENT_HTML5, 'UTF-8');
         $text = $this->stripEscapedMarkup($text);
         $text = preg_replace('/\n{3,}/', "\n\n", $text) ?? $text;
-        $text = $this->stripHashtags($this->stripUrls(trim($text)));
+        $text = $this->stripHashtags($this->stripUrls(trim($text)), $hashtags);
 
-        return $this->classifyMastodonMentions($text, $apiMentions, $originAcct);
+        $result = $this->classifyMastodonMentions($text, $apiMentions, $originAcct);
+
+        // Again, because labels followed by mentions only end the post once those are gone.
+        // The first pass is still needed: it lets mentions followed by labels count as trailing.
+        $result['body'] = $this->stripHashtags($result['body'], $hashtags);
+
+        return $result;
     }
 
     private function breaksToNewlines(string $html): string
@@ -681,9 +688,33 @@ class PostNormalizer
         return trim(preg_replace('/[ \t]{2,}/', ' ', $stripped) ?? $stripped);
     }
 
-    private function stripHashtags(string $text): string
+    /**
+     * Removes only hashtags used as labels: lines made up of nothing else, a run of two or
+     * more ending the post, or a single one after its final sentence has ended. Any other
+     * hashtag may be a word the sentence needs ("learn the #theremin"), so when unsure it
+     * stays — showing it both inline and as a pill beats losing the word.
+     *
+     * @param  array<int, string>  $hashtags  The hashtags shown as pills; no others are removed
+     */
+    private function stripHashtags(string $text, array $hashtags): string
     {
-        $stripped = preg_replace('/#[\p{L}\p{N}_]+/u', '', $text);
+        $names = array_filter($hashtags, fn (string $hashtag) => $hashtag !== '');
+
+        if ($names === []) {
+            return $text;
+        }
+
+        $tag = '#(?:'.implode('|', array_map(fn (string $name) => preg_quote($name, '/'), $names)).')';
+
+        $stripped = preg_replace(
+            [
+                "/^[ \t]*{$tag}(?:[ \t]+{$tag})*[ \t]*$/imu",
+                "/(?<!\S){$tag}(?:\s+{$tag})+\s*\z/iu",
+                "/[.!?…][\"'”’)\]]*\K\s+{$tag}\s*\z/iu",
+            ],
+            '',
+            $text
+        );
 
         if ($stripped === null) {
             return $text;
@@ -981,6 +1012,39 @@ class PostNormalizer
     private function isValidYoutubeId(string $id): bool
     {
         return (bool) preg_match('/^[A-Za-z0-9_-]{11}$/', $id);
+    }
+
+    /**
+     * @param  array<string, mixed>  $status
+     * @return array<int, string>
+     */
+    private function mastodonHashtags(array $status): array
+    {
+        return array_values(array_unique(array_map(
+            fn ($tag) => mb_strtolower($tag['name'] ?? '', 'UTF-8'),
+            $status['tags'] ?? []
+        )));
+    }
+
+    /**
+     * Only what Bluesky marks as a hashtag counts, so "#1" or a URL's "#about" doesn't.
+     *
+     * @param  array<int, array{features?: array<int, array{'$type'?: string, tag?: mixed}>}>  $facets
+     * @return array<int, string>
+     */
+    private function blueskyHashtags(array $facets): array
+    {
+        $hashtags = [];
+
+        foreach ($facets as $facet) {
+            foreach ($facet['features'] ?? [] as $feature) {
+                if (($feature['$type'] ?? '') === 'app.bsky.richtext.facet#tag' && is_string($feature['tag'] ?? null) && $feature['tag'] !== '') {
+                    $hashtags[] = mb_strtolower($feature['tag'], 'UTF-8');
+                }
+            }
+        }
+
+        return array_values(array_unique($hashtags));
     }
 
     /**

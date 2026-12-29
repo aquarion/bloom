@@ -32,8 +32,45 @@ describe('PostBackground', () => {
             <PostBackground post={post} reduceMotion />,
         );
         expect(container.querySelector('canvas')).toBeNull();
-        expect(container.querySelector('img')?.className).toContain(
-            'image-animation:stopped',
+        const img = container.querySelector('img');
+        expect(img?.classList.contains('[image-animation:stopped]')).toBe(true);
+        expect(img?.classList.contains('object-center')).toBe(true);
+    });
+
+    it('ignores a stale banner load after the src changes', () => {
+        vi.spyOn(CSS, 'supports').mockReturnValue(false);
+        const loaders: Array<() => void> = [];
+        const draw = vi.fn();
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+            drawImage: draw,
+        } as unknown as CanvasRenderingContext2D);
+        vi.stubGlobal(
+            'Image',
+            class {
+                naturalWidth = 1;
+                naturalHeight = 1;
+                set onload(fn: (() => void) | null) {
+                    if (fn) {
+                        loaders.push(fn);
+                    }
+                }
+                set src(_: string) {}
+            },
         );
+
+        const { rerender } = render(
+            <PostBackground post={post} reduceMotion />,
+        );
+        rerender(
+            <PostBackground
+                post={{ ...post, author_banner: 'https://x.test/c.gif' }}
+                reduceMotion
+            />,
+        );
+        loaders[0]();
+        expect(draw).not.toHaveBeenCalled();
+        loaders[1]();
+        expect(draw).toHaveBeenCalledTimes(1);
+        vi.unstubAllGlobals();
     });
 });

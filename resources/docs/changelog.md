@@ -1,11 +1,11 @@
 ---
 title: Changelog
-last_updated: "2026-12-28"
+last_updated: "2026-12-29"
 ---
 
 Notable changes to the Bloom application, newest first.
 
-## 2026-12-28 — Milestone 1.19.5
+## 2026-12-28 — Milestone 1.20 - Reduced Motion support
 
 - **Fixed** — hashtags used as part of a sentence were removed from the post's text, leaving a gap where the word should be. They now stay in the sentence. Hashtags listed at the end of a post are still left out of the text.
 - **Hashtags on image posts** — posts with images or video now show their hashtags under the caption. Before, you could only see them in the queue.
@@ -13,20 +13,10 @@ Notable changes to the Bloom application, newest first.
 - **Fixed** — on Bluesky posts, things that aren't hashtags, such as "#1" or part of a web address, were shown as if they were.
 - **Reduce Motion stills backgrounds and avatars** — with Reduce Motion on (or your device asking for it), animated banner backgrounds and avatars stay still, and the background no longer crossfades between posts.
 
-## 2026-12-26 — Milestone 1.19.3
+### 2026-12-29 — Milestone 1.20.1
 
-- **Who makes Bloom, and what it costs** — the front page now says who Bloom is a product of, and that basic access will remain free.
-
-## 2026-12-26 — Milestone 1.19.2
-
-- **Sign-up mentions passkeys sooner** — the sign-up form now says that you'll set up a passkey next, and warns you if your browser doesn't support them.
-- **Less motion on the front page** — if your device is set to reduce motion, posts on the front page now fade in and out instead of zooming, blurring and flying in. Your own feed does the same, unless you've already saved your Feed settings or you change Reduce motion there.
-
-## 2026-12-26 — Milestone 1.19.1
-
-- **Feed links from any atproto site** — when you add an algorithmic feed, you can now paste a link to it from Blacksky or any other atproto site, as well as from Bluesky. If you've connected more than one Bluesky account, Bloom tries each of them until one finds the feed.
-- **Fixed** — pasting a link to a Bluesky feed often failed with "That feed couldn't be found", because Bloom couldn't look up links that had the author's handle in them.
-- **Fixed** — when your Bluesky server was down or your sign-in had ended, searching for feeds said "No feeds found". Bloom now says what went wrong.
+- **Clearer author credit** — under each post, the author of the main text now always comes first and is highlighted when other people are credited too. Whoever they're replying to or quoting comes next, then whoever reposted it. Replies didn't name the other person here before, and quotes had the two the wrong way round. Hover over an icon to see what it means.
+- **Fixed** — when someone reposted a post that quotes another, Bloom didn't say who reposted it.
 
 ## 2026-12-24 — Milestone 1.19
 
@@ -34,6 +24,21 @@ Notable changes to the Bloom application, newest first.
 - **Convert to OAuth** — Bluesky accounts already connected with an app password have a new button in Connected accounts that moves them over. Your feeds and settings stay as they are, and you can delete the app password in Bluesky afterwards.
 - **Clearer about what we store** — the form for adding a Bluesky account now says what Bloom keeps, and the Privacy Policy covers the new way of connecting. See Legal Changes for the details.
 - **Fixed** — Bluesky accounts on servers other than bsky.social didn't load, because Bloom always asked bsky.social for their posts.
+
+### 2026-12-26 — Milestone 1.19.1
+
+- **Feed links from any atproto site** — when you add an algorithmic feed, you can now paste a link to it from Blacksky or any other atproto site, as well as from Bluesky. If you've connected more than one Bluesky account, Bloom tries each of them until one finds the feed.
+- **Fixed** — pasting a link to a Bluesky feed often failed with "That feed couldn't be found", because Bloom couldn't look up links that had the author's handle in them.
+- **Fixed** — when your Bluesky server was down or your sign-in had ended, searching for feeds said "No feeds found". Bloom now says what went wrong.
+
+### 2026-12-26 — Milestone 1.19.2
+
+- **Sign-up mentions passkeys sooner** — the sign-up form now says that you'll set up a passkey next, and warns you if your browser doesn't support them.
+- **Less motion on the front page** — if your device is set to reduce motion, posts on the front page now fade in and out instead of zooming, blurring and flying in. Your own feed does the same, unless you've already saved your Feed settings or you change Reduce motion there.
+
+### 2026-12-26 — Milestone 1.19.3
+
+- **Who makes Bloom, and what it costs** — the front page now says who Bloom is a product of, and that basic access will remain free.
 
 ## 2026-12-23 — Milestone 1.18
 
@@ -46,20 +51,21 @@ Notable changes to the Bloom application, newest first.
 - **Fixed** — posts on the front page could slide underneath the Sign up and Log in buttons, and posts with images stayed on screen for twice as long as they should.
 - **Fixed** — some automated posts showed raw HTML such as `<p>` tags in their text.
 
-## 2026-11-13 — Milestone 1.16.8
+## 2026-11-29 — Milestone 1.17
+
+- **Fixed** — the daily check that warns people about inactive accounts, and later archives them, wasn't running. It now does.
+
+## 2026-10-11 — Milestone 1.16
+
+Behind-the-scenes work only, with nothing new to see in Bloom.
+
+### 2026-11-13 — Milestone 1.16.8
 
 - **Fixed** — if the passkey check failed or was cancelled when you disconnected an account, nothing seemed to happen. Bloom now says what went wrong.
 
-## 2026-10-10 — Milestone 1.15.7
-
-- **Always show a type of content warning** — when a post is hidden behind a content warning, you can now choose "Always" as well as "Show anyway". It adds that type of warning to the ones you always show in Feed settings.
-- **Link cards in quoted and replied-to posts** — the box previewing a quoted or replied-to post now shows its link card. Before, a post that was only a link showed up as an empty box.
-
-## 2026-08-20 — Milestone 1.15.1
-
-- **Fixed** — a post you'd revealed from behind a content warning was hidden again when it appeared as the replied-to post later in the same thread.
-
 ## 2026-08-18 — Milestone 1.15
+
+Includes the changes released in 1.13 and 1.14.
 
 - **Faster feed startup** — the feed page now shows a loading spinner immediately and streams in posts from each connected account as they arrive, instead of waiting for every account (or the slowest one) before showing anything.
 - **Reduce Motion preference** — a new toggle in Feed settings swaps the tilt/spiral/arc word-reveal animations and zoom/blur crossfade between posts for simple fades, for anyone sensitive to motion.
@@ -69,6 +75,15 @@ Notable changes to the Bloom application, newest first.
 - **Fixed** — a temporary network hiccup on one connected account could silently and permanently drop it from your feed for the rest of the session. Failed fetches now retry automatically, with a brief "retrying…" notice if an account is having trouble.
 - **Fixed** — custom `:emoji:` in a quoted or replied-to author's display name showed as literal text instead of the emoji image.
 - **Fixed** — a rare crash before the app finished loading showed a blank white page instead of an error message.
+
+### 2026-08-20 — Milestone 1.15.1
+
+- **Fixed** — a post you'd revealed from behind a content warning was hidden again when it appeared as the replied-to post later in the same thread.
+
+### 2026-10-10 — Milestone 1.15.7
+
+- **Always show a type of content warning** — when a post is hidden behind a content warning, you can now choose "Always" as well as "Show anyway". It adds that type of warning to the ones you always show in Feed settings.
+- **Link cards in quoted and replied-to posts** — the box previewing a quoted or replied-to post now shows its link card. Before, a post that was only a link showed up as an empty box.
 
 ## 2026-08-02 — Milestone 1.12
 
@@ -84,10 +99,6 @@ Notable changes to the Bloom application, newest first.
 - **Stay signed in for 14 days** — sessions used to time out after 120 minutes idle, forcing a re-login after your machine slept for a couple of hours. Bloom now keeps you signed in for up to 14 days.
 - **Passkey confirmation for sensitive actions** — with longer sessions, editing your profile or email, disconnecting a social account, deleting your account, or adding/removing a passkey now asks for a fresh passkey tap first.
 
-## 2026-07-22 — Milestone 1.10.1
-
-- **Bluesky feed picker** — adding an algorithmic feed no longer means pasting a raw feed URL from bsky.app. A dedicated page lets you browse popular feeds or search by name, with pasting a feed URL still available as a fallback. The feed's real registered name (rather than a guess based on its URL) now shows on the source badge and in Connected accounts.
-
 ## 2026-07-20 — Milestone 1.10
 
 - **Public feed source badge** — posts from a public Mastodon timeline, a Bluesky algorithmic feed, or the front page now show "[icon] Provider — Feed Name" in the top-left badge instead of a blank or misleading account handle.
@@ -96,6 +107,10 @@ Notable changes to the Bloom application, newest first.
 - **Content warnings stay visible after you accept them** — previously, accepting a content warning hid all trace that the post had been flagged. Now a warning icon and label stay next to the author's name, on the original post and on any quoted or replied-to post it carries.
 - **Content warning whitelist** — in Feed settings, choose specific warning types (adult content, graphic media, self-harm & threats, or general warnings) to always show without the blur overlay.
 - **Richer link previews** — generic URL preview cards now show the linked page's description and preview image when the source platform provides one, alongside the existing title and favicon.
+
+### 2026-07-22 — Milestone 1.10.1
+
+- **Bluesky feed picker** — adding an algorithmic feed no longer means pasting a raw feed URL from bsky.app. A dedicated page lets you browse popular feeds or search by name, with pasting a feed URL still available as a fallback. The feed's real registered name (rather than a guess based on its URL) now shows on the source badge and in Connected accounts.
 
 ## 2026-07-19 — Milestone 1.9
 

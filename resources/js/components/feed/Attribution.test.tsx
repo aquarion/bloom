@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { CwStateProvider, useCwState } from '@/hooks/useCwState';
+import { nestedCwLike } from '@/lib/cw';
 import type { Post } from '@/types/post';
 import { Attribution } from './Attribution';
 
@@ -203,4 +204,167 @@ describe('Attribution — CW label leak guard', () => {
         expect(screen.getByTestId('cw-marker')).toBeInTheDocument();
         expect(screen.getByText('rude content')).toBeInTheDocument();
     });
+});
+
+describe('Attribution — who is credited, in what order (#579)', () => {
+    const bob = {
+        author_name: 'Bob',
+        author_handle: '@bob.bsky.social',
+        author_avatar: '',
+        original_url: 'https://bsky.app/boxed',
+        body: 'boxed body',
+        created_at: null,
+        chip_mentions: [],
+        emojis: {},
+        cw_text: null,
+        cw_is_author_level: false,
+        cw_label_source: null,
+        cw_category: null,
+        sensitive_media: false,
+    };
+    const replyToBob = { ...bob, media: [] };
+    const carol = {
+        boosted_by: 'Carol',
+        boosted_by_handle: '@carol.bsky.social',
+    };
+
+    /** Every avatar and relation icon in the row, in reading order. */
+    const row = () =>
+        screen
+            .getAllByRole('img')
+            .map((el) => el.getAttribute('alt') ?? el.getAttribute('title'));
+
+    it.each<[string, Partial<Post>, string[]]>([
+        ['a plain post', {}, ['Alice']],
+        ['a repost', carol, ['Alice', 'Reposted by', 'Carol']],
+        [
+            'a Mastodon boost',
+            { ...carol, source: 'mastodon' },
+            ['Alice', 'Boosted by', 'Carol'],
+        ],
+        ['a quote', { quoted_post: bob }, ['Alice', 'Quoting', 'Bob']],
+        ['a reply', { reply_to: replyToBob }, ['Alice', 'Replying to', 'Bob']],
+        [
+            'a reposted quote',
+            { ...carol, quoted_post: bob },
+            ['Alice', 'Quoting', 'Bob', 'Reposted by', 'Carol'],
+        ],
+        [
+            'a reply that also quotes',
+            {
+                reply_to: replyToBob,
+                quoted_post: {
+                    ...bob,
+                    author_name: 'Dan',
+                    author_handle: '@dan.bsky.social',
+                },
+            },
+            ['Alice', 'Replying to', 'Bob', 'Quoting', 'Dan'],
+        ],
+        [
+            'a reposted reply',
+            { ...carol, reply_to: replyToBob },
+            ['Alice', 'Replying to', 'Bob', 'Reposted by', 'Carol'],
+        ],
+        [
+            'a reply to themselves',
+            {
+                reply_to: {
+                    ...replyToBob,
+                    author_name: 'Alice',
+                    author_handle: '@alice.bsky.social',
+                },
+            },
+            ['Alice'],
+        ],
+    ])('credits %s', (_, overrides, expected) => {
+        renderWithCw(<Attribution post={makePost(overrides)} />);
+
+        expect(row()).toEqual(expected);
+    });
+
+    it('names each relation icon for screen readers', () => {
+        renderWithCw(
+            <Attribution post={makePost({ ...carol, quoted_post: bob })} />,
+        );
+
+        expect(
+            screen.getByRole('img', { name: 'Quoting' }),
+        ).toBeInTheDocument();
+        expect(
+            screen.getByRole('img', { name: 'Reposted by' }),
+        ).toBeInTheDocument();
+    });
+
+    it('links the author to the post on screen and the boxed author to theirs', () => {
+        renderWithCw(<Attribution post={makePost({ quoted_post: bob })} />);
+
+        expect(screen.getByRole('link', { name: /Alice/ })).toHaveAttribute(
+            'href',
+            'https://bsky.app/test',
+        );
+        expect(screen.getByRole('link', { name: /Bob/ })).toHaveAttribute(
+            'href',
+            'https://bsky.app/boxed',
+        );
+    });
+
+    it('highlights only the author, and only beside other chips', () => {
+        const { container, unmount } = renderWithCw(
+            <Attribution post={makePost({ quoted_post: bob })} />,
+        );
+        const highlighted = container.querySelectorAll('[data-highlighted]');
+
+        expect(highlighted).toHaveLength(1);
+        expect(highlighted[0]).toHaveTextContent('Alice');
+        unmount();
+
+        const lone = renderWithCw(<Attribution post={makePost()} />);
+
+        expect(lone.container.querySelector('[data-highlighted]')).toBeNull();
+    });
+
+    it.each([
+        ['quoted_post', 'Quoting'],
+        ['reply_to', 'Replying to'],
+    ])(
+        'leaves out a %s author hidden by a content warning until revealed',
+        async (field, label) => {
+            const hidden = {
+                ...replyToBob,
+                cw_text: 'rude content',
+                cw_is_author_level: true,
+            };
+
+            function RevealButton() {
+                const { reveal } = useCwState();
+
+                return (
+                    <button
+                        type="button"
+                        onClick={() => reveal(nestedCwLike(hidden))}
+                    >
+                        reveal
+                    </button>
+                );
+            }
+
+            const user = userEvent.setup();
+            renderWithCw(
+                <>
+                    <Attribution
+                        post={makePost({ [field]: hidden })}
+                        cwBehavior="blur"
+                    />
+                    <RevealButton />
+                </>,
+            );
+
+            expect(row()).toEqual(['Alice']);
+
+            await user.click(screen.getByRole('button', { name: 'reveal' }));
+
+            expect(row()).toEqual(['Alice', label, 'Bob']);
+        },
+    );
 });

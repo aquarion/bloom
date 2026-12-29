@@ -89,7 +89,7 @@ function unseenPosts(posts: Post[], seen: ReadonlySet<string>): Post[] {
     );
 }
 
-// Leaves the existing order alone, since skipTo() may have changed it.
+// Leaves the existing order alone, since polled posts may be out of date order.
 function mergeByDate(queue: Post[], incoming: Post[]): Post[] {
     const result = [...queue];
 

@@ -175,3 +175,14 @@ it('forgets a queued post that a late first page pushes out', () => {
     state = run(state, advance, page(1, [post('d', 4)], { limit: 2 }));
     expect(ids(state)).toEqual(['b', 'a', 'c', 'd']);
 });
+
+it('carries on from a post that was skipped to', () => {
+    const state = run(
+        createSequentialState(1),
+        page(1, [post('a', 1), post('b', 2), post('c', 3), post('d', 4)]),
+        { type: 'skip_to', postId: 'c' },
+        advance,
+        page(1, [post('e', 5), post('d', 4), post('c', 3), post('b', 2)]),
+    );
+    expect(ids(state).slice(state.position)).toEqual(['c', 'd', 'e']);
+});

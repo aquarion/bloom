@@ -70,13 +70,12 @@ type Action =
       };
 
 // `incoming` is sorted newest-first, but `existing` (the current queue)
-// isn't guaranteed to be — skipTo() deliberately reorders it, and an
-// append-only refill (fetchMore) can land in between two streamed initial-
-// load dispatches. So rather than a two-pointer merge that assumes both
-// sides are globally sorted (and would silently misorder anything after
-// the first out-of-order item), each incoming post is inserted just before
-// the first existing post it's newer than or equal to — leaving every
-// other existing post, and any prior reordering, untouched.
+// isn't guaranteed to be — an append-only refill (fetchMore) can land in
+// between two streamed initial-load dispatches. So rather than a two-pointer
+// merge that assumes both sides are globally sorted (and would silently
+// misorder anything after the first out-of-order item), each incoming post is
+// inserted just before the first existing post it's newer than or equal to —
+// leaving every other existing post untouched.
 function mergeSortedByDate(existing: Post[], incoming: Post[]): Post[] {
     const result = [...existing];
 

@@ -31,11 +31,12 @@ export function goBackPlayback<S extends Playback>(state: S): S {
     return { ...state, position: state.position - 1 };
 }
 
-// Reorders the queue so the target post is immediately next in line
-// (skipping past whatever was ahead of it) without dropping any
-// posts — the caller then advance()s into it for the transition.
-// Only searches the queue, not history: the current post can't
-// target itself, and re-queuing a past post would resurrect it.
+// Makes the target post next in line, so that playback carries on from it. The
+// posts before it go into history behind the current one: going back from the
+// target returns to where the viewer was, then to what they skipped. The caller
+// then advance()s into the target for the transition. Only searches the queue,
+// not history: the current post can't target itself, and re-queuing a past post
+// would resurrect it.
 export function skipToInPlayback<S extends Playback>(
     state: S,
     postId: string,
@@ -48,9 +49,12 @@ export function skipToInPlayback<S extends Playback>(
         return state;
     }
 
-    const path = [...state.path];
-    const [target] = path.splice(targetIndex, 1);
-    path.splice(state.position + 1, 0, target);
+    const path = [
+        ...state.path.slice(0, state.position),
+        ...state.path.slice(state.position + 1, targetIndex),
+        state.path[state.position],
+        ...state.path.slice(targetIndex),
+    ];
 
-    return { ...state, path };
+    return { ...state, path, position: targetIndex - 1 };
 }

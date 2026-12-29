@@ -10,6 +10,8 @@ export function AuthorChip({
     time,
     absoluteTime,
     cwLabel,
+    highlighted = false,
+    compactOnMobile = false,
 }: {
     name: string;
     avatar: string;
@@ -20,19 +22,37 @@ export function AuthorChip({
     /** Content-warning label this author/post carries. Renders a persistent marker so
      * accepting the warning doesn't erase all trace that the post was ever flagged. */
     cwLabel?: string | null;
+    /** Marks this as the author of the post on screen when it sits beside other chips. */
+    highlighted?: boolean;
+    /** Shrinks to just the avatar on narrow screens, with the name as hover text. */
+    compactOnMobile?: boolean;
 }) {
+    const background = cwLabel
+        ? 'border border-red-900 bg-red-950/40'
+        : highlighted
+          ? 'bg-white/20'
+          : 'bg-white/10';
+
     return (
         <div
-            className={`flex min-w-0 flex-1 items-center gap-2 rounded-full py-1 pr-3 pl-1 ${
-                cwLabel ? 'border border-red-900 bg-red-950/40' : 'bg-white/10'
-            }`}
+            data-highlighted={highlighted || undefined}
+            title={
+                compactOnMobile
+                    ? [name, cwLabel].filter(Boolean).join(' · ')
+                    : undefined
+            }
+            className={`flex min-w-0 flex-1 items-center gap-2 rounded-full py-1 pl-1 ${
+                compactOnMobile ? 'pr-1 md:pr-3' : 'pr-3'
+            } ${highlighted ? 'ring-1 ring-white/40' : ''} ${background}`}
         >
             <img
                 src={avatar || bloom}
                 alt={name}
                 className="h-10 w-10 shrink-0 rounded-full object-cover in-data-reduce-motion:[image-animation:stopped]"
             />
-            <div className="min-w-0 flex-1">
+            <div
+                className={`min-w-0 flex-1 ${compactOnMobile ? 'hidden md:block' : ''}`}
+            >
                 <p className="truncate text-xs leading-tight font-bold text-white">
                     <EmojiText text={name} emojis={emojis} />
                     {cwLabel && (

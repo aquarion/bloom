@@ -120,8 +120,12 @@ export function FeedChrome({
 
             <div className="flex-1" />
 
-            <div className="pointer-events-auto flex items-center gap-2 px-4 pt-2 pb-3">
-                <Attribution post={attributedPost} cwBehavior={cwBehavior} />
+            <div className="pointer-events-auto flex flex-wrap items-center gap-2 px-4 pt-2 pb-3 md:flex-nowrap">
+                <Attribution
+                    post={attributedPost}
+                    cwBehavior={cwBehavior}
+                    besideMentions={current.chip_mentions.length > 0}
+                />
                 {current.chip_mentions.length > 0 && (
                     <>
                         <AtSign className="size-4 shrink-0 text-white/30" />

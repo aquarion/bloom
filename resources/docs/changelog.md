@@ -1,9 +1,14 @@
 ---
 title: Changelog
-last_updated: "2026-12-28"
+last_updated: "2026-12-29"
 ---
 
 Notable changes to the Bloom application, newest first.
+
+## 2026-12-29 — Milestone 1.20.1
+
+- **Clearer author credit** — under each post, the author of the main text now always comes first and is highlighted when other people are credited too. Whoever they're replying to or quoting comes next, then whoever reposted it. Replies didn't name the other person here before, and quotes had the two the wrong way round. Hover over an icon to see what it means.
+- **Fixed** — when someone reposted a post that quotes another, Bloom didn't say who reposted it.
 
 ## 2026-12-28 — Milestone 1.19.5
 

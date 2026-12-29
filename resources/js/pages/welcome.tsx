@@ -238,7 +238,7 @@ function WelcomeView({
                     <div className="flex-1" />
 
                     {/* Bottom: attribution + source badge */}
-                    <div className="pointer-events-auto flex items-center gap-2 px-4 pt-2 pb-4">
+                    <div className="pointer-events-auto flex flex-wrap items-center gap-2 px-4 pt-2 pb-4 md:flex-nowrap">
                         <Attribution post={current} />
                         <div className="ml-auto shrink-0">
                             <SourceBadge post={current} />

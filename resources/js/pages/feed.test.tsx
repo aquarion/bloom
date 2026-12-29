@@ -377,6 +377,13 @@ describe('Feed in sequential mode', () => {
             return calls[calls.length - 1][0].post.id;
         };
 
+        // Separate ticks, because the poll has to render before the timer that
+        // plays what it found can start.
+        const pollAndPlay = async () => {
+            await tick(60_000);
+            await tick(100);
+        };
+
         it('keeps the last post up and says you are up to date', async () => {
             respondWith(makePost('a'));
             render(<Feed {...defaultProps} mode="sequential" />);
@@ -402,7 +409,7 @@ describe('Feed in sequential mode', () => {
             next();
 
             respondWith(makePost('b'));
-            await tick(60_000);
+            await pollAndPlay();
 
             expect(lastPostShown()).toBe('b');
             expect(
@@ -418,10 +425,11 @@ describe('Feed in sequential mode', () => {
             fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
 
             respondWith(makePost('b'));
-            await tick(60_000);
+            await pollAndPlay();
             expect(lastPostShown()).toBe('a');
 
             fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
+            await tick(100);
             expect(lastPostShown()).toBe('b');
         });
 
@@ -459,8 +467,9 @@ describe('Feed in sequential mode', () => {
             expect(overlay).toHaveClass('opacity-0');
 
             respondWith(makePost('b'));
-            await tick(60_000);
+            await pollAndPlay();
             expect(overlay).toHaveClass('opacity-0');
+            expect(lastPostShown()).toBe('b');
         });
 
         it('does not claim to be up to date once no account can be reached', async () => {

@@ -1,42 +1,24 @@
 import { Head } from '@inertiajs/react';
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { AccountFailureBanner } from '@/components/feed/AccountFailureBanner';
 import { BloomSpinner } from '@/components/feed/BloomSpinner';
 import { CaughtUpBadge } from '@/components/feed/CaughtUpBadge';
-import { CaughtUpScreen } from '@/components/feed/CaughtUpScreen';
+import { EmptyFeed } from '@/components/feed/EmptyFeed';
 import { FeedChrome } from '@/components/feed/FeedChrome';
 import { PostBackground } from '@/components/feed/PostBackground';
 import { PostContent } from '@/components/feed/PostContent';
-import { useAutoAdvance } from '@/hooks/useAutoAdvance';
 import { CwStateProvider } from '@/hooks/useCwState';
+import { useFeedPlayback } from '@/hooks/useFeedPlayback';
 import { useFeedQueue } from '@/hooks/useFeedQueue';
 import type { FeedQueue } from '@/hooks/useFeedQueue';
-import { useFeedTransition } from '@/hooks/useFeedTransition';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 import { useSequentialQueue } from '@/hooks/useSequentialQueue';
 import { useWakeLock } from '@/hooks/useWakeLock';
 import { registerFeedDebug, setupDebugWindow } from '@/lib/debug';
+import { openPost, openPostLink } from '@/lib/openPost';
 import { cn } from '@/lib/utils';
 import type { CwCategory } from '@/types/post';
-
-function extractFirstLink(html: string): string | null {
-    const match = html.match(/href="([^"]+)"/);
-
-    return match?.[1] ?? null;
-}
-
-function AccountFailureBanner({ failedAccounts }: { failedAccounts: number }) {
-    if (failedAccounts === 0) {
-        return null;
-    }
-
-    return (
-        <div className="absolute top-4 left-1/2 z-30 -translate-x-1/2 rounded-full bg-black/70 px-3 py-1 text-xs whitespace-nowrap text-white/70">
-            Couldn&apos;t load {failedAccounts} account
-            {failedAccounts > 1 ? 's' : ''} — retrying…
-        </div>
-    );
-}
 
 type FeedMode = 'standard' | 'sequential';
 
@@ -103,18 +85,15 @@ function FeedView({
 }: FeedViewProps & { feedQueue: FeedQueue }) {
     const {
         current,
-        advance,
         queue,
-        goBack,
-        skipTo,
         canGoBack,
         loadedAccounts,
         totalAccounts,
         failedAccounts,
     } = feedQueue;
+    const isSequential = mode === 'sequential';
     const deviceReducesMotion = usePrefersReducedMotion();
     const reduceMotion = reduceMotionPreference ?? deviceReducesMotion;
-    const [paused, setPaused] = useState(false);
     const [showHelp, setShowHelp] = useState(false);
     const [panelOpen, setPanelOpen] = useState(false);
 
@@ -123,45 +102,24 @@ function FeedView({
         isActive: wakeLockActive,
         toggle: toggleWakeLock,
     } = useWakeLock();
-    const [readyForPostId, setReadyForPostId] = useState<string | null>(null);
-    const animationReady = readyForPostId === current?.id;
-    // Sequential mode keeps the last post up once it has played, until another
-    // arrives. `finished` is about the post on screen; `reachedEnd` is for good.
-    const [finished, setFinished] = useState(false);
-    const [reachedEnd, setReachedEnd] = useState(false);
-    // Neither of these is ever reset, so this stays true for good once the
-    // first post has loaded. Media posts and threads never report being ready,
-    // so without reachedEnd the overlay could cover the last post forever.
-    const initialLoadComplete = readyForPostId !== null || reachedEnd;
-
-    const handleAdvanced = () => {
-        advance();
-        setFinished(false);
-    };
-
-    const handleEnd = () => {
-        setFinished(true);
-        setReachedEnd(true);
-    };
-
     const {
         bgRef,
         contentRef,
         nextBackground,
         carouselProgress,
-        handleAdvance,
         handleCarouselProgress,
-        resetCarouselProgress,
-        // Posts now always arrive asynchronously (one fetch per account), so
-        // there's never a synchronously-available post to seed nextBackground
-        // with here — it falls back to `current` via `nextBackground ?? current`
-        // below until the first transition's onComplete populates it for real.
-    } = useFeedTransition({
-        current,
-        queue,
-        advance: handleAdvanced,
-        onEnd: mode === 'sequential' ? handleEnd : undefined,
-        initialPosts: [],
+        handleAdvance,
+        handleGoBack,
+        handleSelectPost,
+        paused,
+        togglePause,
+        progress,
+        caughtUp,
+        markReady,
+        initialLoadComplete,
+    } = useFeedPlayback({
+        feedQueue,
+        waitsForPosts: isSequential,
         reduceMotion,
     });
 
@@ -180,62 +138,6 @@ function FeedView({
         });
     }, [current, queue, failedAccounts]);
 
-    const hasNext = queue.length > 0;
-    const playArrival = useEffectEvent(handleAdvance);
-
-    useEffect(() => {
-        if (finished && hasNext && !paused) {
-            playArrival();
-        }
-    }, [finished, hasNext, paused]);
-
-    // Nothing is on screen to pause until the first post arrives, and pausing
-    // then would leave it sitting there unplayed.
-    const nothingToPause = mode === 'sequential' && !current;
-
-    const handleGoBack = () => {
-        if (nothingToPause) {
-            return;
-        }
-
-        goBack();
-        setFinished(finished && !canGoBack);
-        resetCarouselProgress();
-        setPaused(true);
-    };
-
-    const handleSelectPost = (postId: string) => {
-        if (postId === current?.id) {
-            return;
-        }
-
-        skipTo(postId);
-        handleAdvance();
-    };
-
-    const openPost = () => {
-        if (current) {
-            window.open(current.original_url, '_blank', 'noopener,noreferrer');
-        }
-    };
-
-    const openLink = () => {
-        if (!current) {
-            return;
-        }
-
-        const url = current.link_url ?? extractFirstLink(current.body);
-
-        if (url) {
-            window.open(url, '_blank', 'noopener,noreferrer');
-        }
-    };
-
-    const togglePause = () => {
-        if (!nothingToPause) {
-            setPaused((p) => !p);
-        }
-    };
     const togglePanel = () => setPanelOpen((o) => !o);
     const toggleHelp = () => setShowHelp((s) => !s);
     const closeHelp = () => setShowHelp(false);
@@ -245,74 +147,41 @@ function FeedView({
         closeHelp();
     };
 
-    const { progress } = useAutoAdvance({
-        duration: 8000,
-        paused: paused || !animationReady || finished,
-        onAdvance: handleAdvance,
-    });
-
     useKeyboardShortcuts({
         j: handleAdvance,
         k: handleGoBack,
         ' ': togglePause,
-        o: openPost,
-        l: openLink,
+        o: () => openPost(current),
+        l: () => openPostLink(current),
         '?': toggleHelp,
         h: togglePanel,
         Escape: handleEscape,
     });
 
-    const title = mode === 'sequential' ? 'Sequential feed' : 'Feed';
+    const title = isSequential ? 'Sequential feed' : 'Feed';
 
     if (!current) {
-        // Still waiting on one or more accounts' initial fetch — show real
-        // progress rather than an indefinite spinner. Once every account has
-        // reported in with nothing to show, this is a genuinely empty feed.
-        if (totalAccounts > 0 && loadedAccounts < totalAccounts) {
-            return (
-                <div className="relative flex h-screen w-screen flex-col items-center justify-center gap-4 bg-black text-white">
-                    <AccountFailureBanner failedAccounts={failedAccounts} />
-                    <BloomSpinner className="size-8 text-white/70" />
-                    <p className="text-sm opacity-50">
-                        Loading posts… ({loadedAccounts} of {totalAccounts})
-                    </p>
-                </div>
-            );
-        }
-
-        if (mode === 'sequential' && totalAccounts > 0) {
-            return (
-                <>
-                    <Head title={title} />
-                    <div className="relative flex h-screen w-screen items-center justify-center bg-black text-white">
-                        <AccountFailureBanner failedAccounts={failedAccounts} />
-                        <CaughtUpScreen
-                            unreachable={failedAccounts === totalAccounts}
-                            panelOpen={panelOpen}
-                            onTogglePanel={togglePanel}
-                            onPanelOpenChange={setPanelOpen}
-                        />
-                    </div>
-                </>
-            );
-        }
-
         return (
-            <div className="relative flex h-screen items-center justify-center bg-black text-white">
-                <AccountFailureBanner failedAccounts={failedAccounts} />
-                <p className="text-sm opacity-50">
-                    No posts — connect an account in Settings.
-                </p>
-            </div>
+            <>
+                <Head title={title} />
+                <EmptyFeed
+                    waitsForPosts={isSequential}
+                    loadedAccounts={loadedAccounts}
+                    totalAccounts={totalAccounts}
+                    failedAccounts={failedAccounts}
+                    panelOpen={panelOpen}
+                    onTogglePanel={togglePanel}
+                    onPanelOpenChange={setPanelOpen}
+                />
+            </>
         );
     }
 
     // nextBackground is captured as the last transition starts, so in sequential
     // mode it's out of date whenever a post has arrived at the end since then.
-    const backgroundBehind =
-        mode === 'sequential'
-            ? (queue[0] ?? current)
-            : (nextBackground ?? current);
+    const backgroundBehind = isSequential
+        ? (queue[0] ?? current)
+        : (nextBackground ?? current);
 
     return (
         <>
@@ -341,7 +210,7 @@ function FeedView({
                     <PostContent
                         key={current.id}
                         post={current}
-                        onReady={() => setReadyForPostId(current.id)}
+                        onReady={() => markReady(current.id)}
                         onAdvance={handleAdvance}
                         onProgress={
                             current.media.length > 0 || current.thread
@@ -373,12 +242,11 @@ function FeedView({
                     onAdvance={handleAdvance}
                     onSelectPost={handleSelectPost}
                     carouselProgress={carouselProgress}
-                    progress={finished ? 0 : progress}
+                    progress={progress}
                     showHelp={showHelp}
                     cwBehavior={cwBehavior}
                     badge={
-                        finished &&
-                        !hasNext && (
+                        caughtUp && (
                             <CaughtUpBadge
                                 unreachable={failedAccounts === totalAccounts}
                             />

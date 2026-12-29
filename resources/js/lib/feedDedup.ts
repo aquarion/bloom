@@ -15,6 +15,11 @@ const SIMILARITY_WINDOW_SECONDS = 86400;
 const SIMILARITY_THRESHOLD_PERCENT = 80;
 const MIN_BODY_LENGTH_FOR_SIMILARITY_CHECK = 30;
 
+// What makes two posts the same post: a boost shares its original's URL.
+export function postKey(post: Post): string {
+    return post.original_url || post.id;
+}
+
 export function normaliseBodyForDedup(body: string): string {
     let text = body.toLowerCase();
     text = text.replace(/https?:\/\/\S+/gu, '');
@@ -127,7 +132,7 @@ function buildDedupContext(existingPosts: Post[]): DedupContext {
     const context: DedupContext = { seenKeys: new Set(), seenBodies: [] };
 
     for (const post of existingPosts) {
-        context.seenKeys.add(post.original_url || post.id);
+        context.seenKeys.add(postKey(post));
 
         const normBody = normaliseBodyForDedup(post.body ?? '');
 
@@ -161,7 +166,7 @@ function dedupeAgainstContext(posts: Post[], context: DedupContext): Post[] {
     const deduped: Post[] = [];
 
     for (const post of sorted) {
-        const key = post.original_url || post.id;
+        const key = postKey(post);
 
         if (context.seenKeys.has(key)) {
             continue;

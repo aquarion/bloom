@@ -5,12 +5,7 @@ last_updated: "2026-12-29"
 
 Notable changes to the Bloom application, newest first.
 
-## 2026-12-29 — Milestone 1.20.1
-
-- **Clearer author credit** — under each post, the author of the main text now always comes first and is highlighted when other people are credited too. Whoever they're replying to or quoting comes next, then whoever reposted it. Replies didn't name the other person here before, and quotes had the two the wrong way round. Hover over an icon to see what it means.
-- **Fixed** — when someone reposted a post that quotes another, Bloom didn't say who reposted it.
-
-## 2026-12-28 — Milestone 1.19.5
+## 2026-12-28 — Milestone 1.20 - Reduced Motion support
 
 - **Fixed** — hashtags used as part of a sentence were removed from the post's text, leaving a gap where the word should be. They now stay in the sentence. Hashtags listed at the end of a post are still left out of the text.
 - **Hashtags on image posts** — posts with images or video now show their hashtags under the caption. Before, you could only see them in the queue.
@@ -18,20 +13,10 @@ Notable changes to the Bloom application, newest first.
 - **Fixed** — on Bluesky posts, things that aren't hashtags, such as "#1" or part of a web address, were shown as if they were.
 - **Reduce Motion stills backgrounds and avatars** — with Reduce Motion on (or your device asking for it), animated banner backgrounds and avatars stay still, and the background no longer crossfades between posts.
 
-## 2026-12-26 — Milestone 1.19.3
+### 2026-12-29 — Milestone 1.20.1
 
-- **Who makes Bloom, and what it costs** — the front page now says who Bloom is a product of, and that basic access will remain free.
-
-## 2026-12-26 — Milestone 1.19.2
-
-- **Sign-up mentions passkeys sooner** — the sign-up form now says that you'll set up a passkey next, and warns you if your browser doesn't support them.
-- **Less motion on the front page** — if your device is set to reduce motion, posts on the front page now fade in and out instead of zooming, blurring and flying in. Your own feed does the same, unless you've already saved your Feed settings or you change Reduce motion there.
-
-## 2026-12-26 — Milestone 1.19.1
-
-- **Feed links from any atproto site** — when you add an algorithmic feed, you can now paste a link to it from Blacksky or any other atproto site, as well as from Bluesky. If you've connected more than one Bluesky account, Bloom tries each of them until one finds the feed.
-- **Fixed** — pasting a link to a Bluesky feed often failed with "That feed couldn't be found", because Bloom couldn't look up links that had the author's handle in them.
-- **Fixed** — when your Bluesky server was down or your sign-in had ended, searching for feeds said "No feeds found". Bloom now says what went wrong.
+- **Clearer author credit** — under each post, the author of the main text now always comes first and is highlighted when other people are credited too. Whoever they're replying to or quoting comes next, then whoever reposted it. Replies didn't name the other person here before, and quotes had the two the wrong way round. Hover over an icon to see what it means.
+- **Fixed** — when someone reposted a post that quotes another, Bloom didn't say who reposted it.
 
 ## 2026-12-24 — Milestone 1.19
 
@@ -39,6 +24,21 @@ Notable changes to the Bloom application, newest first.
 - **Convert to OAuth** — Bluesky accounts already connected with an app password have a new button in Connected accounts that moves them over. Your feeds and settings stay as they are, and you can delete the app password in Bluesky afterwards.
 - **Clearer about what we store** — the form for adding a Bluesky account now says what Bloom keeps, and the Privacy Policy covers the new way of connecting. See Legal Changes for the details.
 - **Fixed** — Bluesky accounts on servers other than bsky.social didn't load, because Bloom always asked bsky.social for their posts.
+
+### 2026-12-26 — Milestone 1.19.1
+
+- **Feed links from any atproto site** — when you add an algorithmic feed, you can now paste a link to it from Blacksky or any other atproto site, as well as from Bluesky. If you've connected more than one Bluesky account, Bloom tries each of them until one finds the feed.
+- **Fixed** — pasting a link to a Bluesky feed often failed with "That feed couldn't be found", because Bloom couldn't look up links that had the author's handle in them.
+- **Fixed** — when your Bluesky server was down or your sign-in had ended, searching for feeds said "No feeds found". Bloom now says what went wrong.
+
+### 2026-12-26 — Milestone 1.19.2
+
+- **Sign-up mentions passkeys sooner** — the sign-up form now says that you'll set up a passkey next, and warns you if your browser doesn't support them.
+- **Less motion on the front page** — if your device is set to reduce motion, posts on the front page now fade in and out instead of zooming, blurring and flying in. Your own feed does the same, unless you've already saved your Feed settings or you change Reduce motion there.
+
+### 2026-12-26 — Milestone 1.19.3
+
+- **Who makes Bloom, and what it costs** — the front page now says who Bloom is a product of, and that basic access will remain free.
 
 ## 2026-12-23 — Milestone 1.18
 

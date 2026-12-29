@@ -11,6 +11,7 @@ Notable changes to the Bloom application, newest first.
 - **Hashtags on image posts** — posts with images or video now show their hashtags under the caption. Before, you could only see them in the queue.
 - **Fixed** — hashtags listed at the end of a Mastodon post disappeared when it was shown as a replied-to or quoted post.
 - **Fixed** — on Bluesky posts, things that aren't hashtags, such as "#1" or part of a web address, were shown as if they were.
+- **Reduce Motion stills backgrounds and avatars** — with Reduce Motion on (or your device asking for it), animated banner backgrounds and avatars stay still, and the background no longer crossfades between posts.
 
 ## 2026-12-26 — Milestone 1.19.3
 

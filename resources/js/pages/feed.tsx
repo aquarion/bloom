@@ -226,13 +226,22 @@ function FeedView({
     return (
         <>
             <Head title="Feed" />
-            <div className="relative h-screen w-screen overflow-hidden bg-black">
+            <div
+                className="relative h-screen w-screen overflow-hidden bg-black"
+                data-reduce-motion={reduceMotion || undefined}
+            >
                 <AccountFailureBanner failedAccounts={failedAccounts} />
                 {/* Background layer: bottom slot pre-renders next post's background */}
                 <div className="absolute inset-0 z-0">
-                    <PostBackground post={nextBackground ?? current} />
+                    <PostBackground
+                        post={nextBackground ?? current}
+                        reduceMotion={reduceMotion}
+                    />
                     <div ref={bgRef} className="absolute inset-0 bg-black">
-                        <PostBackground post={current} />
+                        <PostBackground
+                            post={current}
+                            reduceMotion={reduceMotion}
+                        />
                     </div>
                 </div>
 

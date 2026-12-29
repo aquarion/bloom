@@ -177,6 +177,17 @@ describe('Feed', () => {
         expect(btn).toBeInTheDocument();
     });
 
+    it('marks the page root with data-reduce-motion when reduced motion is on', async () => {
+        vi.mocked(axios.get).mockResolvedValue({
+            data: { posts: [makePost('1')], next_cursor: null },
+        });
+
+        const { container } = render(<Feed {...defaultProps} reduceMotion />);
+        await screen.findByRole('button', { name: /open navigation/i });
+
+        expect(container.querySelector('[data-reduce-motion]')).not.toBeNull();
+    });
+
     it('opens the sidebar panel when the navigation button is clicked', async () => {
         vi.mocked(axios.get).mockResolvedValue({
             data: { posts: [makePost('1')], next_cursor: null },

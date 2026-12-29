@@ -85,7 +85,16 @@ function WelcomeView({
         })
             // bg fade matches content zoom-out duration so both finish at t=0.3,
             // making the gsap.set(bg) in the call safe (no running tween to conflict).
-            .to(bg, { opacity: 0, duration: 0.3, ease: 'power2.inOut' }, 0)
+            // Reduced motion: no background crossfade — it swaps in the call below.
+            .to(
+                bg,
+                {
+                    opacity: 0,
+                    duration: reduceMotion ? 0 : 0.3,
+                    ease: 'power2.inOut',
+                },
+                reduceMotion ? 0.3 : 0,
+            )
             .to(
                 content,
                 {
@@ -140,12 +149,21 @@ function WelcomeView({
     return (
         <>
             <Head title="Social media without the scroll" />
-            <div className="relative h-screen w-screen overflow-hidden bg-black">
+            <div
+                className="relative h-screen w-screen overflow-hidden bg-black"
+                data-reduce-motion={reduceMotion || undefined}
+            >
                 {/* Background layer */}
                 <div className="absolute inset-0 z-0">
-                    <PostBackground post={nextBackground ?? current} />
+                    <PostBackground
+                        post={nextBackground ?? current}
+                        reduceMotion={reduceMotion}
+                    />
                     <div ref={bgRef} className="absolute inset-0 bg-black">
-                        <PostBackground post={current} />
+                        <PostBackground
+                            post={current}
+                            reduceMotion={reduceMotion}
+                        />
                     </div>
                 </div>
 

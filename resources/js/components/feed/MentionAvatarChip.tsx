@@ -13,7 +13,7 @@ export function MentionAvatarChip({ mention }: { mention: Mention }) {
             <img
                 src={mention.avatar || bloom}
                 alt={mention.display_name}
-                className="h-10 w-10 shrink-0 rounded-full object-cover"
+                className="h-10 w-10 shrink-0 rounded-full object-cover in-data-reduce-motion:[image-animation:stopped]"
             />
         </a>
     );

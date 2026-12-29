@@ -77,7 +77,16 @@ export function useFeedTransition({
         })
             // bg fade matches content zoom-out duration so both finish at t=0.3,
             // making the gsap.set(bg) in the call safe (no running tween to conflict).
-            .to(bg, { opacity: 0, duration: 0.3, ease: 'power2.inOut' }, 0)
+            // Reduced motion: no background crossfade — it swaps in the call below.
+            .to(
+                bg,
+                {
+                    opacity: 0,
+                    duration: reduceMotion ? 0 : 0.3,
+                    ease: 'power2.inOut',
+                },
+                reduceMotion ? 0.3 : 0,
+            )
             .to(
                 content,
                 {

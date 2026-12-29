@@ -249,7 +249,11 @@ function FeedView({
         // Still waiting on one or more accounts' initial fetch — show real
         // progress rather than an indefinite spinner. Once every account has
         // reported in with nothing to show, this is a genuinely empty feed.
-        if (totalAccounts > 0 && loadedAccounts < totalAccounts) {
+        // Sequential mode can start without a slow account, so if it has already
+        // played something, it has caught up and isn't still loading.
+        const caughtUp = mode === 'sequential' && canGoBack;
+
+        if (!caughtUp && totalAccounts > 0 && loadedAccounts < totalAccounts) {
             return (
                 <div className="relative flex h-screen w-screen flex-col items-center justify-center gap-4 bg-black text-white">
                     <AccountFailureBanner failedAccounts={failedAccounts} />

@@ -391,6 +391,30 @@ describe('Feed in sequential mode', () => {
             ).toBeInTheDocument();
         });
 
+        it("shows it even if a slow account still hasn't answered", async () => {
+            vi.mocked(axios.get).mockImplementation(((url: string) =>
+                url === '/feed/accounts/1'
+                    ? Promise.resolve({
+                          data: { posts: [makePost('a')], next_cursor: null },
+                      })
+                    : new Promise(() => {})) as never);
+            render(
+                <Feed
+                    {...defaultProps}
+                    accounts={[{ id: 1 }, { id: 2 }]}
+                    mode="sequential"
+                />,
+            );
+            await tick(10_000);
+
+            fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+
+            expect(screen.getByText("You're up to date")).toBeInTheDocument();
+            expect(
+                screen.getByRole('button', { name: 'Open navigation' }),
+            ).toBeInTheDocument();
+        });
+
         it.each([' ', 'k'])('ignores the %j key', async (key) => {
             respondWith();
             render(<Feed {...defaultProps} mode="sequential" />);

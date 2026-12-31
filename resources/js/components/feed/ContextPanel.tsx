@@ -95,6 +95,10 @@ export function ContextPanel({
             : thumbnail.preview_url || thumbnail.url || null
         : null;
     const previewSrc = sensitive_media ? null : (thumbnailSrc ?? link_image);
+    // With no text beside it, the picture is the whole post, so a small thumbnail
+    // would lose it. Full-width boxes sit under a post's own media, so they stay small.
+    const showLargeMedia =
+        !fullWidth && !body && !link_url && !sensitive_media && !!thumbnailSrc;
     let linkLabel = link_title || link_url;
 
     if (link_url && !link_title) {
@@ -183,7 +187,7 @@ export function ContextPanel({
                         </div>
                     )}
                 </div>
-                {previewSrc && (
+                {previewSrc && !showLargeMedia && (
                     <img
                         src={previewSrc}
                         alt={thumbnail?.alt_text ?? ''}
@@ -194,6 +198,15 @@ export function ContextPanel({
                     />
                 )}
             </div>
+            {showLargeMedia && thumbnailSrc && (
+                <img
+                    src={thumbnailSrc}
+                    alt={thumbnail?.alt_text ?? ''}
+                    data-testid="context-media"
+                    decoding="async"
+                    className="mx-auto h-[30vh] w-auto max-w-full rounded-lg object-contain"
+                />
+            )}
             {cwTagLabel && (
                 <CwTag
                     label={cwTagLabel}
@@ -203,7 +216,7 @@ export function ContextPanel({
         </>
     );
 
-    const panelClass = `${getPanelClass({ fullWidth })} relative`;
+    const panelClass = `${getPanelClass({ fullWidth, wide: showLargeMedia && !showCwGate })} relative`;
 
     if (showCwGate) {
         return <div className={panelClass}>{content}</div>;

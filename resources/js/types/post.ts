@@ -55,6 +55,8 @@ export interface QuotedPost extends CwFields {
     created_at: string | null;
     chip_mentions: Mention[];
     emojis: Record<string, string>;
+    /** Absent on older cached payloads. */
+    media?: MediaAttachment[];
 }
 
 export interface PollOption {

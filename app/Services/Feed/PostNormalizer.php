@@ -280,6 +280,7 @@ class PostNormalizer
                 $raw['emojis'] ?? [],
                 $raw['account']['emojis'] ?? [],
             )),
+            'media' => $this->normaliseMastodonMedia($raw['media_attachments'] ?? []),
         ];
     }
 
@@ -387,7 +388,16 @@ class PostNormalizer
         $text = $record['value']['text'] ?? null;
         $handle = $record['author']['handle'] ?? null;
 
-        if (! is_string($text) || trim($text) === '' || ! is_string($handle) || $handle === '') {
+        if (! is_string($text) || ! is_string($handle) || $handle === '') {
+            return null;
+        }
+
+        // A quoted post's own media is in the 'embeds' list, unlike a top-level post's 'embed'.
+        $quotedEmbed = $record['embeds'][0] ?? null;
+        $media = $this->normaliseBlueskyMedia($quotedEmbed);
+        $link = $this->blueskyExternalData($quotedEmbed);
+
+        if (trim($text) === '' && $media === [] && ($link['url'] ?? null) === null) {
             return null;
         }
 
@@ -397,9 +407,13 @@ class PostNormalizer
             'author_avatar' => $this->safeUrl($record['author']['avatar'] ?? ''),
             'original_url' => $this->blueskyPostUrl($handle, $record['uri'] ?? ''),
             ...$this->buildNestedBlueskyBody($text, $record['value']['facets'] ?? [], $mentionsEnabled),
+            'link_url' => $link['url'] ?? null,
+            'link_title' => ($link['title'] ?? null) ?: null,
+            'link_image' => $link['image'] ?? null,
             ...$this->blueskyLabels($record),
             'created_at' => $record['value']['createdAt'] ?? null,
             'emojis' => [],
+            'media' => $media,
         ];
     }
 

@@ -102,3 +102,41 @@ test('an account that keeps failing shows the retrying notice while other accoun
         ->assertSee('Hello from the first instance')
         ->assertDontSee('Hello from the second instance');
 });
+
+test('the loading spinner clears while the opening post is still playing', function (array $status, array $replies) {
+    $user = User::factory()->withPasskey()->create();
+    $account = SocialAccount::factory()->for($user)->create([
+        'provider' => 'mastodon',
+        'instance_url' => 'https://first.example',
+        'handle' => '@reader@first.example',
+    ]);
+    Http::fake([
+        'https://first.example/api/v1/statuses/101/context' => Http::response(['ancestors' => [], 'descendants' => $replies]),
+    ]);
+    FakeMastodon::fakeTimelines([[$account, [$status]]]);
+
+    $this->actingAs($user);
+
+    // The assertions give up well before the post's 8 seconds are over.
+    visit('/feed')
+        ->assertAttribute('[data-testid="initial-load-overlay"]', 'aria-hidden', 'true')
+        ->assertSee('Evergreen')
+        ->assertNoJavaScriptErrors();
+})->with([
+    'an image post' => fn () => [
+        FakeMastodon::status('101', 'Evergreen', now()->subMinutes(5)->toIso8601String(), [
+            'media_attachments' => [[
+                'id' => '1',
+                'type' => 'image',
+                'url' => 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+                'preview_url' => null,
+                'description' => 'A tiny picture',
+            ]],
+        ]),
+        [],
+    ],
+    'a thread' => fn () => [
+        FakeMastodon::status('101', 'Evergreen', now()->subMinutes(5)->toIso8601String(), ['replies_count' => 1]),
+        [FakeMastodon::status('102', 'Continued', now()->subMinutes(4)->toIso8601String(), ['in_reply_to_id' => '101'])],
+    ],
+]);

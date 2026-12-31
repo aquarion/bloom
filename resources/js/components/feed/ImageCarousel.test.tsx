@@ -361,3 +361,38 @@ describe('ImageCarousel — pause and sensitive media', () => {
         expect(onRevealMedia).toHaveBeenCalledOnce();
     });
 });
+
+describe('ImageCarousel — onShown', () => {
+    it.each([
+        ['loads', fireEvent.load],
+        ['fails to load', fireEvent.error],
+    ])('reports being shown once the first image %s', (_, settle) => {
+        const onShown = vi.fn();
+        render(
+            <ImageCarousel
+                {...defaultProps}
+                media={[makeImage('a.jpg', 'a'), makeImage('b.jpg', 'b')]}
+                onShown={onShown}
+            />,
+        );
+
+        settle(screen.getByAltText('b'));
+        expect(onShown).not.toHaveBeenCalled();
+
+        settle(screen.getByAltText('a'));
+        expect(onShown).toHaveBeenCalledOnce();
+    });
+
+    it('reports being shown straight away when there is no image to wait for', () => {
+        const onShown = vi.fn();
+        render(
+            <ImageCarousel
+                {...defaultProps}
+                media={[{ ...makeImage('clip.mp4'), type: 'video' }]}
+                onShown={onShown}
+            />,
+        );
+
+        expect(onShown).toHaveBeenCalledOnce();
+    });
+});

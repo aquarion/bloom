@@ -25,9 +25,9 @@ export function useFeedPlayback({
     const { current, queue, advance, goBack, skipTo, canGoBack } = feedQueue;
     const [paused, setPaused] = useState(false);
     const [readyForPostId, setReadyForPostId] = useState<string | null>(null);
-    // `finished` is about the post on screen; `reachedEnd` is for good.
     const [finished, setFinished] = useState(false);
-    const [reachedEnd, setReachedEnd] = useState(false);
+    // Never reset, so the loading overlay stays away for good.
+    const [initialLoadComplete, setInitialLoadComplete] = useState(false);
     const hasNext = queue.length > 0;
 
     const { handleAdvance, resetCarouselProgress, ...transition } =
@@ -37,11 +37,13 @@ export function useFeedPlayback({
             advance: () => {
                 advance();
                 setFinished(false);
+                // In case the first post never got as far as showing.
+                setInitialLoadComplete(true);
             },
             onEnd: waitsForPosts
                 ? () => {
                       setFinished(true);
-                      setReachedEnd(true);
+                      setInitialLoadComplete(true);
                   }
                 : undefined,
             // Posts now always arrive asynchronously (one fetch per account),
@@ -100,10 +102,7 @@ export function useFeedPlayback({
         progress: finished ? 0 : progress,
         caughtUp: finished && !hasNext,
         markReady: setReadyForPostId,
-        // Neither of these is ever reset, so this stays true for good once the
-        // first post has loaded. Media posts and threads never report being
-        // ready, so without reachedEnd the overlay could cover the last post
-        // forever.
-        initialLoadComplete: readyForPostId !== null || reachedEnd,
+        markShown: () => setInitialLoadComplete(true),
+        initialLoadComplete,
     };
 }

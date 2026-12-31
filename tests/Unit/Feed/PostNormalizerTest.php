@@ -342,6 +342,9 @@ it('sets quoted_post for bluesky record embeds', function () {
         'original_url' => 'https://bsky.app/profile/quoted.bsky.social/post/quoteid',
         'body' => 'quoted body',
         'chip_mentions' => [],
+        'link_url' => null,
+        'link_title' => null,
+        'link_image' => null,
         'cw_text' => null,
         'cw_is_author_level' => false,
         'cw_label_source' => null,
@@ -350,6 +353,7 @@ it('sets quoted_post for bluesky record embeds', function () {
         'sensitive_media' => false,
         'created_at' => null,
         'emojis' => [],
+        'media' => [],
     ]);
 });
 
@@ -382,6 +386,9 @@ it('sets quoted_post for bluesky recordWithMedia embeds', function () {
         'original_url' => 'https://bsky.app/profile/quoted.bsky.social/post/mediaquote',
         'body' => 'quoted body with media',
         'chip_mentions' => [],
+        'link_url' => null,
+        'link_title' => null,
+        'link_image' => null,
         'cw_text' => null,
         'cw_is_author_level' => false,
         'cw_label_source' => null,
@@ -390,7 +397,103 @@ it('sets quoted_post for bluesky recordWithMedia embeds', function () {
         'sensitive_media' => false,
         'created_at' => null,
         'emojis' => [],
+        'media' => [],
     ]);
+});
+
+/**
+ * @param  array<int, array<string, mixed>>  $embeds
+ * @return array<string, mixed>
+ */
+function blueskyPostQuoting(string $quotedText, array $embeds): array
+{
+    return [
+        'post' => [
+            'uri' => 'at://did:plc:abc/app.bsky.feed.post/xyz',
+            'record' => ['text' => 'ooof', 'createdAt' => '2024-01-15T11:00:00.000Z'],
+            'author' => ['displayName' => 'Author', 'handle' => 'author.bsky.social', 'avatar' => ''],
+            'embed' => [
+                '$type' => 'app.bsky.embed.record#view',
+                'record' => [
+                    '$type' => 'app.bsky.embed.record#viewRecord',
+                    'uri' => 'at://did:plc:xyz/app.bsky.feed.post/quoteid',
+                    'author' => ['displayName' => 'Quoted User', 'handle' => 'quoted.bsky.social', 'avatar' => ''],
+                    'value' => ['text' => $quotedText],
+                    'embeds' => $embeds,
+                ],
+            ],
+        ],
+    ];
+}
+
+it('includes the media of a bluesky quoted post, with or without text', function (string $quotedText, bool $besideAnotherQuote) {
+    $images = [
+        '$type' => 'app.bsky.embed.images#view',
+        'images' => [['fullsize' => 'https://cdn.bsky.app/full.jpg', 'thumb' => 'https://cdn.bsky.app/thumb.jpg', 'alt' => 'a proverb']],
+    ];
+    $embed = $besideAnotherQuote
+        ? ['$type' => 'app.bsky.embed.recordWithMedia#view', 'media' => $images, 'record' => []]
+        : $images;
+
+    $post = (new PostNormalizer)->fromBluesky(blueskyPostQuoting($quotedText, [$embed]));
+
+    expect($post['quoted_post']['author_name'])->toBe('Quoted User')
+        ->and($post['quoted_post']['body'])->toBe($quotedText)
+        ->and($post['quoted_post']['media'])->toBe([[
+            'type' => 'image',
+            'url' => 'https://cdn.bsky.app/full.jpg',
+            'preview_url' => 'https://cdn.bsky.app/thumb.jpg',
+            'alt_text' => 'a proverb',
+        ]])
+        // The quoted picture belongs to the quote, not to the post itself.
+        ->and($post['media'])->toBe([]);
+})->with([
+    'image only' => ['', false],
+    'image and text' => ['look at this', false],
+    'image and its own quote' => ['', true],
+]);
+
+it('includes the link card of a link-only bluesky quoted post', function () {
+    $post = (new PostNormalizer)->fromBluesky(blueskyPostQuoting('', [[
+        '$type' => 'app.bsky.embed.external#view',
+        'external' => ['uri' => 'https://example.com/story', 'title' => 'A Story', 'description' => '', 'thumb' => 'https://cdn.bsky.app/s.jpg'],
+    ]]));
+
+    expect($post['quoted_post']['link_url'])->toBe('https://example.com/story')
+        ->and($post['quoted_post']['link_title'])->toBe('A Story')
+        ->and($post['quoted_post']['link_image'])->toBe('https://cdn.bsky.app/s.jpg');
+});
+
+it('sets quoted_post to null when the bluesky quoted post has nothing to show', function () {
+    $post = (new PostNormalizer)->fromBluesky(blueskyPostQuoting(' ', []));
+
+    expect($post['quoted_post'])->toBeNull();
+});
+
+it('includes the media of a mastodon quoted post', function () {
+    $status = [
+        'id' => '1',
+        'content' => '<p>ooof</p>',
+        'created_at' => '2024-01-15T10:00:00.000Z',
+        'url' => 'https://mastodon.example/@user/1',
+        'account' => ['display_name' => 'User', 'acct' => 'user', 'avatar' => ''],
+        'media_attachments' => [],
+        'quote' => ['state' => 'accepted', 'quoted_status' => [
+            'account' => ['display_name' => 'Bob', 'acct' => 'bob', 'avatar' => ''],
+            'url' => 'https://mastodon.example/@bob/2',
+            'content' => '',
+            'media_attachments' => [['type' => 'image', 'url' => 'https://mastodon.example/full.jpg', 'preview_url' => 'https://mastodon.example/small.jpg', 'description' => 'a proverb']],
+        ]],
+    ];
+
+    $post = (new PostNormalizer)->fromMastodon($status, 'mastodon.example');
+
+    expect($post['quoted_post']['media'])->toBe([[
+        'type' => 'image',
+        'url' => 'https://mastodon.example/full.jpg',
+        'preview_url' => 'https://mastodon.example/small.jpg',
+        'alt_text' => 'a proverb',
+    ]]);
 });
 
 it('extracts media from bluesky recordWithMedia embeds', function () {
@@ -1697,6 +1800,7 @@ it('sets quoted_post from inline mastodon quote field', function () {
         'sensitive_media' => false,
         'created_at' => '2024-01-14T09:00:00.000Z',
         'emojis' => [],
+        'media' => [],
     ]);
 });
 
@@ -1776,6 +1880,7 @@ it('sets quoted_post from pre-fetched quote status when no inline quote field', 
         'sensitive_media' => false,
         'created_at' => '2024-01-14T09:00:00.000Z',
         'emojis' => [],
+        'media' => [],
     ]);
 });
 

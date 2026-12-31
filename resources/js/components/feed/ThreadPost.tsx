@@ -9,6 +9,7 @@ export function ThreadPost({
     thread,
     duration,
     paused = false,
+    onShown,
     onAdvance,
     onProgress,
     cwBehavior = 'show',
@@ -18,6 +19,7 @@ export function ThreadPost({
     thread: Post[];
     duration: number;
     paused?: boolean;
+    onShown?: () => void;
     onAdvance?: () => void;
     onProgress?: (index: number, elapsed: number) => void;
     cwBehavior?: ContentBehavior;
@@ -88,6 +90,7 @@ export function ThreadPost({
             key={current.id}
             post={current}
             onReady={() => setReadyIndex(activeIndex)}
+            onShown={onShown}
             onAdvance={handleSubAdvance}
             paused={paused}
             cwBehavior={cwBehavior}

@@ -19,6 +19,7 @@ export function MediaPost({
     onProgress,
     onAdvance,
     onReady,
+    onShown,
     cwBehavior = 'show',
 }: {
     post: Post;
@@ -28,6 +29,7 @@ export function MediaPost({
     onProgress?: (index: number, elapsed: number) => void;
     onAdvance?: () => void;
     onReady?: () => void;
+    onShown?: () => void;
     cwBehavior?: ContentBehavior;
 }) {
     const onReadyRef = useRef(onReady);
@@ -59,6 +61,7 @@ export function MediaPost({
                         (onAdvanceRef.current ?? onReadyRef.current)?.()
                     }
                     onProgress={onProgress}
+                    onShown={onShown}
                 />
                 {(post.body || post.hashtags.length > 0) && (
                     <div className="flex shrink-0 flex-col gap-2 border-t border-white/10 px-4 py-3 text-sm leading-snug text-white/80">

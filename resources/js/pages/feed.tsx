@@ -116,6 +116,7 @@ function FeedView({
         progress,
         caughtUp,
         markReady,
+        markShown,
         initialLoadComplete,
     } = useFeedPlayback({
         feedQueue,
@@ -211,6 +212,7 @@ function FeedView({
                         key={current.id}
                         post={current}
                         onReady={() => markReady(current.id)}
+                        onShown={markShown}
                         onAdvance={handleAdvance}
                         onProgress={
                             current.media.length > 0 || current.thread

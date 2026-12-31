@@ -88,6 +88,7 @@ function CwOverlay({
 export function PostContent({
     post,
     onReady,
+    onShown,
     onAdvance,
     onProgress,
     cwBehavior = 'show',
@@ -96,7 +97,11 @@ export function PostContent({
     reduceMotion = false,
 }: {
     post: Post;
+    // Starts the caller's timer for this post, so posts that time themselves
+    // (media and threads) never call it.
     onReady?: () => void;
+    // Every kind of post calls this once there is something to look at.
+    onShown?: () => void;
     onAdvance?: () => void;
     onProgress?: (index: number, elapsed: number) => void;
     cwBehavior?: ContentBehavior;
@@ -123,6 +128,7 @@ export function PostContent({
     );
 
     const onReadyRef = useRef(onReady);
+    const onShownRef = useRef(onShown);
     const blurMedia =
         post.sensitive_media &&
         sensitiveMediaBehavior === 'blur' &&
@@ -130,10 +136,12 @@ export function PostContent({
 
     useLayoutEffect(() => {
         onReadyRef.current = onReady;
+        onShownRef.current = onShown;
     });
 
     const handleReady = () => {
         onReadyRef.current?.();
+        onShownRef.current?.();
     };
 
     const revealCw = () => {
@@ -151,6 +159,7 @@ export function PostContent({
             <ThreadPost
                 thread={post.thread}
                 duration={8000}
+                onShown={onShown}
                 paused={paused}
                 onAdvance={onAdvance}
                 onProgress={onProgress}
@@ -168,6 +177,7 @@ export function PostContent({
                     post={post}
                     colors={colors}
                     onReady={handleReady}
+                    onShown={onShown}
                     onAdvance={onAdvance}
                     onProgress={onProgress}
                     blurMedia={blurMedia}

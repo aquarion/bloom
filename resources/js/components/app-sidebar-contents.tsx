@@ -13,6 +13,7 @@ import {
 import AppLogo from '@/components/app-logo';
 import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
+import { SidebarCredit } from '@/components/sidebar-credit';
 import {
     SidebarContent,
     SidebarFooter,
@@ -25,7 +26,6 @@ import { UserInfo } from '@/components/user-info';
 import { cleanupMobileNavigation } from '@/hooks/use-mobile-navigation';
 import { feed, logout } from '@/routes';
 import { edit as connectionsEdit } from '@/routes/connections';
-import { show as docsShow } from '@/routes/docs';
 import { keepUp, loop } from '@/routes/feed';
 import { edit as feedSettingsEdit } from '@/routes/feed/settings';
 import { edit as profileEdit } from '@/routes/profile';
@@ -56,14 +56,14 @@ const feedNavItems: NavItem[] = [
         href: keepUp(),
         icon: ListOrdered,
     },
+];
+
+const configurationNavItems: NavItem[] = [
     {
         title: 'Accounts',
         href: connectionsEdit(),
         icon: Users,
     },
-];
-
-const settingsNavItems: NavItem[] = [
     {
         title: 'Profile',
         href: profileEdit(),
@@ -75,7 +75,7 @@ const settingsNavItems: NavItem[] = [
         icon: ShieldCheck,
     },
     {
-        title: 'Feed Settings',
+        title: 'Bloom Settings',
         href: feedSettingsEdit(),
         icon: SlidersHorizontal,
     },
@@ -87,7 +87,7 @@ const handleLogout = () => {
 };
 
 export function AppSidebarContents() {
-    const { auth, appVersion } = usePage().props;
+    const { auth } = usePage().props;
 
     return (
         <>
@@ -110,45 +110,12 @@ export function AppSidebarContents() {
             </SidebarHeader>
 
             <SidebarContent>
-                <NavMain items={feedNavItems} label="Feed" />
-                <NavMain items={settingsNavItems} label="Settings" />
+                <NavMain items={feedNavItems} label="Bloom" />
+                <NavMain items={configurationNavItems} label="Configuration" />
             </SidebarContent>
 
             <SidebarFooter>
                 <NavFooter items={footerNavItems} className="mt-auto" />
-                {appVersion && (
-                    <div className="px-3 pb-1 text-xs text-neutral-500 group-data-[collapsible=icon]:hidden dark:text-neutral-400">
-                        {appVersion.url ? (
-                            <a
-                                href={appVersion.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="hover:underline"
-                            >
-                                {appVersion.label}
-                            </a>
-                        ) : (
-                            <Link
-                                href={docsShow('changelog')}
-                                className="hover:underline"
-                            >
-                                {appVersion.label}
-                            </Link>
-                        )}
-                    </div>
-                )}
-                <SidebarMenu className="group-data-[collapsible=icon]:hidden">
-                    <SidebarMenuItem>
-                        <SidebarMenuButton asChild size="sm">
-                            <Link
-                                href={docsShow('privacy')}
-                                className="text-xs text-neutral-500 dark:text-neutral-400"
-                            >
-                                <span>Terms and Conditions</span>
-                            </Link>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
-                </SidebarMenu>
                 <SidebarMenu>
                     <SidebarMenuItem>
                         <SidebarMenuButton asChild>
@@ -165,6 +132,7 @@ export function AppSidebarContents() {
                         </SidebarMenuButton>
                     </SidebarMenuItem>
                 </SidebarMenu>
+                <SidebarCredit />
             </SidebarFooter>
         </>
     );

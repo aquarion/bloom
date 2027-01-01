@@ -27,7 +27,7 @@ Notable changes to the Bloom application, newest first. Any versions not listed 
 
 ### 2027-01-01 — Milestone 1.21.5
 
-- **Tidier menu** — Accounts has moved out of the Feed section and into the one below, which is now called **Bloom** instead of Settings. "Feed Settings" is now **Bloom Settings**. The pages themselves work as before.
+- **Tidier menu** — the Feed section is now called **Bloom**, and Settings is now **Configuration**. Accounts has moved into Configuration, and "Feed Settings" is now **Bloom Settings**. The pages themselves work as before.
 - **Privacy and cookies in the menu** — the bottom of the menu now says who makes Bloom and links to both the Privacy Policy and the Cookie Policy. The single "Terms and Conditions" link, which opened the Privacy Policy, is gone.
 
 ## 2026-12-28 — Milestone 1.20 - Reduced Motion support

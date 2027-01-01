@@ -59,7 +59,7 @@ php artisan serve
 npm run dev
 ```
 
-Then open [http://localhost:8000](http://localhost:8000), register an account, and connect your social accounts via **Bloom → Accounts** in the menu.
+Then open [http://localhost:8000](http://localhost:8000), register an account, and connect your social accounts via **Configuration → Accounts** in the menu.
 
 Alternatively, `./vendor/bin/sail up` brings up the app, MySQL, MariaDB, Redis, Mailpit, and a Vite dev server as Docker services (see `docker-compose.yml`).
 

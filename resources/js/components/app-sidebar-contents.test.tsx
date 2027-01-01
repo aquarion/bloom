@@ -126,10 +126,9 @@ describe('AppSidebarContents — version label link', () => {
 });
 
 describe('AppSidebarContents — feed modes', () => {
-    it('lists both modes under Feed, each with its own address', () => {
+    it('lists both modes, each with its own address', () => {
         renderSidebar();
 
-        expect(screen.getByText('Feed')).toBeInTheDocument();
         expect(
             screen.getByRole('link', { name: 'Loop recent' }),
         ).toHaveAttribute('href', '/feed/loop');
@@ -151,19 +150,19 @@ describe('AppSidebarContents — menu sections', () => {
             .map((link) => [link.textContent, link.getAttribute('href')]);
     }
 
-    it('keeps only the feed modes under Feed', () => {
+    it('keeps only the feed modes under Bloom', () => {
         renderSidebar();
 
-        expect(linksInSection('Feed')).toEqual([
+        expect(linksInSection('Bloom')).toEqual([
             ['Loop recent', '/feed/loop'],
             ['Keep up', '/feed/keep-up'],
         ]);
     });
 
-    it('lists Accounts and Bloom Settings under Bloom', () => {
+    it('lists Accounts and Bloom Settings under Configuration', () => {
         renderSidebar();
 
-        expect(linksInSection('Bloom')).toEqual([
+        expect(linksInSection('Configuration')).toEqual([
             ['Accounts', '/settings/connections'],
             ['Profile', '/settings/profile'],
             ['Security', '/settings/security'],

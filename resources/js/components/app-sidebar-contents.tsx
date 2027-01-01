@@ -58,7 +58,7 @@ const feedNavItems: NavItem[] = [
     },
 ];
 
-const bloomNavItems: NavItem[] = [
+const configurationNavItems: NavItem[] = [
     {
         title: 'Accounts',
         href: connectionsEdit(),
@@ -110,8 +110,8 @@ export function AppSidebarContents() {
             </SidebarHeader>
 
             <SidebarContent>
-                <NavMain items={feedNavItems} label="Feed" />
-                <NavMain items={bloomNavItems} label="Bloom" />
+                <NavMain items={feedNavItems} label="Bloom" />
+                <NavMain items={configurationNavItems} label="Configuration" />
             </SidebarContent>
 
             <SidebarFooter>

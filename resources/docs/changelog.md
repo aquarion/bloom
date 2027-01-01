@@ -1,6 +1,6 @@
 ---
 title: Changelog
-last_updated: "2026-12-29"
+last_updated: "2026-12-31"
 ---
 
 Notable changes to the Bloom application, newest first.
@@ -9,6 +9,15 @@ Notable changes to the Bloom application, newest first.
 
 - **Sequential mode** — a new item in the left bar plays your timeline in order. It starts with the latest posts from each account, oldest first, then stays live and adds new posts to the end as they arrive. When you've caught up, the last post stays up until there's a new one.
 - **Jump ahead in the queue** — clicking a post in the queue now carries on from there. Before, the feed went back to the posts you'd jumped over. They're now behind you, so Previous can still reach them.
+
+### 2026-12-31 — Milestone 1.21.2
+
+- **Fixed** — when your feed opened on an image, a video or a thread, the loading spinner stayed on top of it and hid the controls.
+
+### 2026-12-31 — Milestone 1.21.3
+
+- **Fixed** — when a post quoted a Bluesky post that was only a picture, video or link, Bloom didn't show the quoted post at all. A quoted picture with no text is now shown large, above the comment.
+- **Fixed** — pictures in quoted posts that also had text were left out, on both Mastodon and Bluesky. They now appear as a small thumbnail beside the text, unless they're marked sensitive.
 
 ## 2026-12-28 — Milestone 1.20 - Reduced Motion support
 

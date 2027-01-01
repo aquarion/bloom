@@ -10,6 +10,7 @@ export function PostAnimator({
     post,
     colors,
     onReady,
+    onShown,
     onAdvance,
     onProgress,
     blurMedia = false,
@@ -21,6 +22,7 @@ export function PostAnimator({
     post: Post;
     colors: PostColors | null;
     onReady?: () => void;
+    onShown?: () => void;
     onAdvance?: () => void;
     onProgress?: (index: number, elapsed: number) => void;
     blurMedia?: boolean;
@@ -62,6 +64,7 @@ export function PostAnimator({
                 onRevealMedia={onRevealMedia}
                 onProgress={onProgress}
                 onAdvance={onAdvance}
+                onShown={onShown}
                 onReady={onReady}
                 cwBehavior={cwBehavior}
             />

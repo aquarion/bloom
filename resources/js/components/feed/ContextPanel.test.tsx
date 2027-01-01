@@ -173,6 +173,38 @@ describe('ContextPanel — reply/quote media thumbnail', () => {
         );
     });
 
+    it('shows a large picture instead of a thumbnail when there is no text', () => {
+        renderWithCw(<ContextPanel {...baseProps} body="" media={media} />);
+
+        expect(screen.getByTestId('context-media')).toHaveAttribute(
+            'src',
+            'https://example.com/thumb.jpg',
+        );
+        expect(screen.queryByTestId('reply-thumbnail')).not.toBeInTheDocument();
+    });
+
+    it('keeps the thumbnail small in a full-width box, which sits under other media', () => {
+        renderWithCw(
+            <ContextPanel {...baseProps} body="" media={media} fullWidth />,
+        );
+
+        expect(screen.getByTestId('reply-thumbnail')).toBeInTheDocument();
+        expect(screen.queryByTestId('context-media')).not.toBeInTheDocument();
+    });
+
+    it('shows no large picture when the media is marked sensitive', () => {
+        renderWithCw(
+            <ContextPanel
+                {...baseProps}
+                body=""
+                media={media}
+                sensitive_media
+            />,
+        );
+
+        expect(screen.queryByTestId('context-media')).not.toBeInTheDocument();
+    });
+
     it('shows no thumbnail when there is no media', () => {
         renderWithCw(<ContextPanel {...baseProps} />);
 

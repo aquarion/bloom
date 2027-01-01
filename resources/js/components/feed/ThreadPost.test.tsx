@@ -3,12 +3,14 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CwStateProvider } from '@/hooks/useCwState';
 import type { Post } from '@/types/post';
+import { PostContent } from './PostContent';
 import { ThreadPost } from './ThreadPost';
 
 const DURATION = 8000;
 const TICK_MS = 100;
 
 const readyCallbacks = new Map<string, () => void>();
+const shownCallbacks = new Map<string, () => void>();
 const advanceCallbacks = new Map<string, () => void>();
 const reduceMotionByPost = new Map<string, boolean | undefined>();
 
@@ -16,16 +18,22 @@ vi.mock('@/components/feed/PostAnimator', () => ({
     PostAnimator: ({
         post,
         onReady,
+        onShown,
         onAdvance,
         reduceMotion,
     }: {
         post: Post;
         onReady?: () => void;
+        onShown?: () => void;
         onAdvance?: () => void;
         reduceMotion?: boolean;
     }) => {
         if (onReady) {
             readyCallbacks.set(post.id, onReady);
+        }
+
+        if (onShown) {
+            shownCallbacks.set(post.id, onShown);
         }
 
         if (onAdvance) {
@@ -99,6 +107,7 @@ const makePost = (overrides: Partial<Post> = {}): Post => ({
 
 beforeEach(() => {
     readyCallbacks.clear();
+    shownCallbacks.clear();
     advanceCallbacks.clear();
     reduceMotionByPost.clear();
     vi.useFakeTimers();
@@ -123,6 +132,33 @@ describe('ThreadPost', () => {
         expect(screen.getByTestId('post-animator-a')).toBeInTheDocument();
         expect(screen.queryByTestId('post-animator-b')).not.toBeInTheDocument();
     });
+
+    it.each([
+        ['text', readyCallbacks],
+        ['media', shownCallbacks],
+    ])(
+        'passes on that its first entry is showing when that is %s',
+        (_, callbacks) => {
+            const onReady = vi.fn();
+            const onShown = vi.fn();
+            renderWithCw(
+                <PostContent
+                    post={makePost({
+                        thread: [makePost({ id: 'a' }), makePost({ id: 'b' })],
+                    })}
+                    onReady={onReady}
+                    onShown={onShown}
+                />,
+            );
+            expect(onShown).not.toHaveBeenCalled();
+
+            act(() => callbacks.get('a')?.());
+
+            expect(onShown).toHaveBeenCalledOnce();
+            // onReady would start the feed's own timer alongside the thread's.
+            expect(onReady).not.toHaveBeenCalled();
+        },
+    );
 
     it('does not advance before the active entry reports ready', () => {
         const thread = [makePost({ id: 'a' }), makePost({ id: 'b' })];

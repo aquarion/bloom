@@ -3,6 +3,9 @@ import type { MediaAttachment } from '@/types/post';
 
 const TICK_MS = 100;
 
+const imageSrc = (item: MediaAttachment | undefined) =>
+    item?.type === 'video' ? item.preview_url : item?.url;
+
 export function ImageCarousel({
     media,
     duration,
@@ -11,6 +14,7 @@ export function ImageCarousel({
     onRevealMedia,
     onComplete,
     onProgress,
+    onShown,
 }: {
     media: MediaAttachment[];
     duration: number;
@@ -19,17 +23,28 @@ export function ImageCarousel({
     onRevealMedia: () => void;
     onComplete: () => void;
     onProgress?: (index: number, elapsed: number) => void;
+    // Called once the first image has loaded, or won't.
+    onShown?: () => void;
 }) {
     const [activeIndex, setActiveIndex] = useState(0);
     const elapsedRef = useRef(0);
     const lastIndexRef = useRef(0);
     const onCompleteRef = useRef(onComplete);
     const onProgressRef = useRef(onProgress);
+    const onShownRef = useRef(onShown);
+    const hasFirstImage = Boolean(imageSrc(media[0]));
 
     useEffect(() => {
         onCompleteRef.current = onComplete;
         onProgressRef.current = onProgress;
-    }, [onComplete, onProgress]);
+        onShownRef.current = onShown;
+    }, [onComplete, onProgress, onShown]);
+
+    useEffect(() => {
+        if (!hasFirstImage) {
+            onShownRef.current?.();
+        }
+    }, [hasFirstImage]);
 
     // Run the per-image timer; reset elapsed only when activeIndex changes, not on pause/unpause
     useEffect(() => {
@@ -85,11 +100,9 @@ export function ImageCarousel({
                 className="flex transition-transform duration-300 ease-in-out"
                 style={{ transform: `translateX(-${activeIndex * 100}%)` }}
             >
-                {media.map((item) => {
-                    const src =
-                        item.type === 'video'
-                            ? (item.preview_url ?? undefined)
-                            : item.url;
+                {media.map((item, i) => {
+                    const src = imageSrc(item);
+                    const handleSettled = i === 0 ? onShown : undefined;
 
                     return (
                         <div
@@ -100,6 +113,8 @@ export function ImageCarousel({
                                 <img
                                     src={src}
                                     alt={item.alt_text ?? ''}
+                                    onLoad={handleSettled}
+                                    onError={handleSettled}
                                     className={`max-h-[var(--post-image-max-height,60vh)] max-w-full object-contain p-4 transition-[filter] duration-300 ${blurMedia ? 'blur-xl' : ''}`}
                                 />
                             )}

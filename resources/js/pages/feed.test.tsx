@@ -229,7 +229,7 @@ describe('Feed', () => {
         expect(gsap.timeline).toHaveBeenCalled();
     });
 
-    it('shows a loading spinner until the first post signals it is ready', async () => {
+    it('shows a loading spinner until the first post is showing', async () => {
         const { PostContent } = await import('@/components/feed/PostContent');
 
         vi.mocked(axios.get).mockResolvedValue({
@@ -243,9 +243,9 @@ describe('Feed', () => {
         expect(screen.getByRole('status', { name: /loading/i })).toBeVisible();
 
         const lastProps = vi.mocked(PostContent).mock.calls.at(-1)?.[0] as
-            | { onReady?: () => void }
+            | { onShown?: () => void }
             | undefined;
-        act(() => lastProps?.onReady?.());
+        act(() => lastProps?.onShown?.());
 
         expect(overlay).toHaveClass('opacity-0');
     });
@@ -456,7 +456,7 @@ describe('Feed in sequential mode', () => {
             ).not.toBeInTheDocument();
         });
 
-        it('takes the loading overlay away for good, even if no post reported ready', async () => {
+        it('takes the loading overlay away for good, even if no post reported showing', async () => {
             respondWith(makePost('a'));
             render(<Feed {...defaultProps} mode="sequential" />);
             await tick(0);
@@ -470,6 +470,22 @@ describe('Feed in sequential mode', () => {
             await pollAndPlay();
             expect(overlay).toHaveClass('opacity-0');
             expect(lastPostShown()).toBe('b');
+        });
+
+        it('takes the loading overlay away when the first post is skipped before showing', async () => {
+            respondWith(
+                makePost('b', '2026-06-01T12:00:00Z'),
+                makePost('a', '2026-06-01T11:00:00Z'),
+            );
+            render(<Feed {...defaultProps} mode="sequential" />);
+            await tick(0);
+
+            next();
+
+            expect(lastPostShown()).toBe('b');
+            expect(screen.getByTestId('initial-load-overlay')).toHaveClass(
+                'opacity-0',
+            );
         });
 
         it('does not claim to be up to date once no account can be reached', async () => {

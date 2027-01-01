@@ -169,7 +169,12 @@ export function QueuePanel({
     onSelectPost: (postId: string) => void;
 }) {
     const [open, setOpen] = useState(false);
-    const allPosts = current ? [current, ...queue] : queue;
+    // Going back past the point where the feed looped leaves a post in the queue
+    // twice. Only its next appearance is listed.
+    const allPosts = (current ? [current, ...queue] : queue).filter(
+        (post, index, posts) =>
+            posts.findIndex(({ id }) => id === post.id) === index,
+    );
 
     const selectPost = (postId: string) => {
         onSelectPost(postId);

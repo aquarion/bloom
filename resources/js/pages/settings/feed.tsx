@@ -6,8 +6,8 @@ import AgeCutoffField from '@/components/settings/feed/age-cutoff-field';
 import AlwaysShownAuthorsField from '@/components/settings/feed/always-shown-authors-field';
 import CwBehaviorField from '@/components/settings/feed/cw-behavior-field';
 import CwLabelWhitelistField from '@/components/settings/feed/cw-label-whitelist-field';
+import MotionField from '@/components/settings/feed/motion-field';
 import MuteWordsField from '@/components/settings/feed/mute-words-field';
-import ReduceMotionField from '@/components/settings/feed/reduce-motion-field';
 import SensitiveMediaBehaviorField from '@/components/settings/feed/sensitive-media-behavior-field';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -88,14 +88,18 @@ export default function FeedSettings({
                     <div className="space-y-4">
                         {/* Theme */}
                         <div className="space-y-2">
-                            <Label className="sr-only">Theme</Label>
-                            <AppearanceToggleTab />
+                            <Label asChild>
+                                <span>Theme</span>
+                            </Label>
+                            <div>
+                                <AppearanceToggleTab />
+                            </div>
                             <p className="text-muted-foreground text-xs">
                                 Choose how Bloom looks.
                             </p>
                         </div>
 
-                        <ReduceMotionField {...fieldProps} />
+                        <MotionField {...fieldProps} />
                     </div>
                 </section>
 

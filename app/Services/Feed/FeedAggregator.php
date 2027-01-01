@@ -325,6 +325,10 @@ class FeedAggregator
             }
         }
 
+        if ($account->provider === ProviderType::Bluesky && $account->feed_type === 'home') {
+            $normalised = $this->markBlueskyHosting($normalised, $account->isHostedByBluesky());
+        }
+
         $recent = $this->applyAgeCutoff($normalised, $this->resolveMaxAgeDays($user, $account));
 
         // Home timelines run newest to oldest, so once a whole page is too old, so is
@@ -335,6 +339,25 @@ class FeedAggregator
         }
 
         return ['posts' => $recent, 'next_cursor' => $nextCursor];
+    }
+
+    /**
+     * Thread entries are marked too, because Keep up can play them by themselves.
+     *
+     * @param  array<int, array<string, mixed>>  $posts
+     * @return array<int, array<string, mixed>>
+     */
+    private function markBlueskyHosting(array $posts, bool $hostedByBluesky): array
+    {
+        return array_map(function (array $post) use ($hostedByBluesky): array {
+            $post['hosted_by_bluesky'] = $hostedByBluesky;
+
+            if (isset($post['thread'])) {
+                $post['thread'] = $this->markBlueskyHosting($post['thread'], $hostedByBluesky);
+            }
+
+            return $post;
+        }, $posts);
     }
 
     /**

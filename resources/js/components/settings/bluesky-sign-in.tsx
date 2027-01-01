@@ -1,5 +1,7 @@
 import { Form } from '@inertiajs/react';
+import { AtSign } from 'lucide-react';
 import { useState } from 'react';
+import { SiBluesky } from 'react-icons/si';
 import InputError from '@/components/input-error';
 import type { BlueskyConnection } from '@/components/settings/provider-section';
 import { DisconnectButton } from '@/components/settings/provider-section';
@@ -29,7 +31,7 @@ function MethodToggle({
             className="text-muted-foreground hover:text-foreground text-xs underline"
         >
             {usingAppPassword
-                ? 'Sign in with Bluesky instead'
+                ? "Sign in on your account's server instead"
                 : 'Use an app password instead'}
         </button>
     );
@@ -75,11 +77,12 @@ function AddWithOAuthForm() {
                 <>
                     <HandleField error={errors.handle} />
                     <p className="text-muted-foreground text-xs">
-                        You'll approve Bloom on your own Bluesky server, then
-                        come back here.
+                        Works with Bluesky, Blacksky or any other atproto
+                        account. You'll approve Bloom on your account's own
+                        server, then come back here.
                     </p>
                     <Button type="submit" disabled={processing}>
-                        Connect Bluesky
+                        Connect account
                     </Button>
                 </>
             )}
@@ -123,7 +126,7 @@ function AddWithAppPasswordForm() {
                         <InputError message={errors.pds_url} />
                     </div>
                     <Button type="submit" disabled={processing}>
-                        Connect Bluesky
+                        Connect account
                     </Button>
                 </>
             )}
@@ -159,6 +162,36 @@ export function BlueskyAddForm({
                 />
             )}
         </div>
+    );
+}
+
+function serverName(url: string | null): string | null {
+    return url && URL.canParse(url) ? new URL(url).host : url;
+}
+
+/** The butterfly is for accounts on Bluesky's servers. Others get an @, and their server's name. */
+export function AtprotoAccountLabel({
+    connection,
+}: {
+    connection: BlueskyConnection;
+}) {
+    const { handle, instance_url, hosted_by_bluesky } = connection;
+
+    if (hosted_by_bluesky === false) {
+        return (
+            <span className="inline-flex flex-wrap items-center align-bottom gap-1.5">
+                <AtSign className="size-3.5 shrink-0" aria-hidden />
+                <strong>{handle?.replace(/^@/, '')}</strong>
+                <span className="text-xs">({serverName(instance_url)})</span>
+            </span>
+        );
+    }
+
+    return (
+        <span className="inline-flex items-center gap-1.5 align-bottom">
+            <SiBluesky className="size-3.5 shrink-0" aria-hidden />
+            <strong>{handle}</strong>
+        </span>
     );
 }
 
@@ -220,7 +253,8 @@ export function BlueskyReauthForm({
         <div className="space-y-2">
             <div className="flex items-start justify-between gap-2">
                 <p className="text-sm text-amber-600">
-                    <strong>{connection.handle}</strong> — credentials expired
+                    <AtprotoAccountLabel connection={connection} /> —
+                    credentials expired
                 </p>
                 <div className="flex items-start gap-2">
                     {oauthAvailable && !usingAppPassword && (
@@ -237,8 +271,8 @@ export function BlueskyReauthForm({
             </div>
             {usesOAuth && !oauthAvailable && (
                 <p className="text-muted-foreground text-xs">
-                    Bluesky sign-in isn't set up on this copy of Bloom, so this
-                    account can't be reconnected.
+                    Signing in this way isn't set up on this copy of Bloom, so
+                    this account can't be reconnected.
                 </p>
             )}
             {usingAppPassword && (

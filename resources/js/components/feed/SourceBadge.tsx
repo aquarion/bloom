@@ -1,4 +1,4 @@
-import { PROVIDER_ICONS } from '@/lib/providers';
+import { SOURCE_ICONS, sourceIconName } from '@/lib/providers';
 import type { Post } from '@/types/post';
 
 const PROVIDER_LABELS = {
@@ -7,13 +7,16 @@ const PROVIDER_LABELS = {
 } as const;
 
 export function SourceBadge({ post }: { post: Post }) {
-    const Icon = PROVIDER_ICONS[post.source];
+    const Icon = SOURCE_ICONS[sourceIconName(post)];
     const isPublicFeed = post.feed_type && post.feed_type !== 'home';
     const label = isPublicFeed
         ? [PROVIDER_LABELS[post.source], post.feed_name]
               .filter(Boolean)
               .join(' — ')
-        : post.source_handle;
+        : // The icon is already an @.
+          post.hosted_by_bluesky === false
+          ? post.source_handle?.replace(/^@/, '')
+          : post.source_handle;
 
     return (
         <div className="flex h-7 items-center gap-1.5 self-start rounded-full bg-white/10 px-2.5 text-xs text-white/60">

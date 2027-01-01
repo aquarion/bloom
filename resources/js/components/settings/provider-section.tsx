@@ -39,7 +39,7 @@ export interface BlueskyConnection
     extends Omit<BaseConnection, 'feed_settings'> {
     provider: 'bluesky';
     feed_type: 'home' | 'bluesky_feed';
-    instance_url: null;
+    instance_url: string | null;
     feed_settings: {
         max_posts?: number;
         max_age_days?: number | null;
@@ -51,6 +51,8 @@ export interface BlueskyConnection
     feed_creator_handle?: string | null;
     /** Whether a home account signed in with OAuth, rather than an app password. */
     uses_oauth?: boolean;
+    /** False for a home account on another atproto server, such as Blacksky's. */
+    hosted_by_bluesky?: boolean;
 }
 
 export type SocialConnection = MastodonConnection | BlueskyConnection;

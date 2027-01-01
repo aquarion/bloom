@@ -9,7 +9,7 @@ import {
 import type { KeyboardEvent } from 'react';
 import { useState } from 'react';
 import { CwTag } from '@/components/feed/CwTag';
-import { PROVIDER_ICONS } from '@/lib/providers';
+import { SOURCE_ICONS, sourceIconName } from '@/lib/providers';
 import type { Post } from '@/types/post';
 
 function timeSince(dateStr: string): string {
@@ -47,7 +47,7 @@ function PostRow({
     debugEnabled: boolean;
     onSelect: () => void;
 }) {
-    const SourceIcon = PROVIDER_ICONS[post.source];
+    const SourceIcon = SOURCE_ICONS[sourceIconName(post)];
 
     const handleKeyDown = (event: KeyboardEvent) => {
         if (event.key === 'Enter' || event.key === ' ') {

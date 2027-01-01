@@ -54,8 +54,8 @@ class BlueskyFeedDiscoveryController extends Controller
 
             return response()->json([
                 'error' => $homeAccount->auth_failed_at !== null
-                    ? 'Your Bluesky sign-in has ended. Reconnect it in Connected accounts to search for feeds.'
-                    : "Your Bluesky server couldn't run that search. Try again in a few minutes.",
+                    ? "Your account's sign-in has ended. Reconnect it in Connected accounts to search for feeds."
+                    : "Your account's server couldn't run that search. Try again in a few minutes.",
             ], 503);
         }
 

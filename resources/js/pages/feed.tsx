@@ -5,6 +5,7 @@ import { BloomSpinner } from '@/components/feed/BloomSpinner';
 import { CaughtUpBadge } from '@/components/feed/CaughtUpBadge';
 import { EmptyFeed } from '@/components/feed/EmptyFeed';
 import { FeedChrome } from '@/components/feed/FeedChrome';
+import { FeedModeTip } from '@/components/feed/FeedModeTip';
 import { PostBackground } from '@/components/feed/PostBackground';
 import { PostContent } from '@/components/feed/PostContent';
 import { CwStateProvider } from '@/hooks/useCwState';
@@ -18,9 +19,8 @@ import { useWakeLock } from '@/hooks/useWakeLock';
 import { registerFeedDebug, setupDebugWindow } from '@/lib/debug';
 import { openPost, openPostLink } from '@/lib/openPost';
 import { cn } from '@/lib/utils';
+import type { FeedMode } from '@/types/feed';
 import type { CwCategory } from '@/types/post';
-
-type FeedMode = 'standard' | 'sequential';
 
 type FeedViewProps = {
     mode: FeedMode;
@@ -34,6 +34,7 @@ type FeedViewProps = {
 
 export default function Feed(
     props: FeedViewProps & {
+        lastMode: FeedMode | null;
         cwAuthorWhitelist: string[];
         cwLabelWhitelist: CwCategory[];
     },
@@ -49,6 +50,11 @@ export default function Feed(
             initialLabelWhitelist={props.cwLabelWhitelist}
         >
             <ModeFeed {...props} />
+            <FeedModeTip
+                key={props.mode}
+                mode={props.mode}
+                savedMode={props.lastMode}
+            />
         </CwStateProvider>
     );
 }
@@ -159,7 +165,7 @@ function FeedView({
         Escape: handleEscape,
     });
 
-    const title = isSequential ? 'Sequential feed' : 'Feed';
+    const title = isSequential ? 'Keep up' : 'Loop recent';
 
     if (!current) {
         return (

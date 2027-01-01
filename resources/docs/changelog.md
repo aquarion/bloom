@@ -21,7 +21,9 @@ Notable changes to the Bloom application, newest first.
 
 ### 2027-01-01 — Milestone 1.21.4
 
-- **Fixed** — when the default feed ran out of posts, it stopped and told you to connect an account, even if you had one. It now goes back to the newest posts and plays them again, along with anything new, as it used to before 1.13. Sequential mode still waits on the last post.
+- **Clearer names for the feed modes** — "Feed" is now **Loop recent**, and "Sequential" is now **Keep up**. When you switch, a message at the top says what the mode does.
+- **Bloom remembers your mode** — it opens in the mode you last used, on any device. Each mode also has its own address, so you can bookmark either one.
+- **Fixed** — when Loop recent ran out of posts, it stopped and told you to connect an account, even if you had one. It now goes back to the newest posts and plays them again, along with anything new, as it used to before 1.13. Keep up still waits on the last post.
 
 ## 2026-12-28 — Milestone 1.20 - Reduced Motion support
 

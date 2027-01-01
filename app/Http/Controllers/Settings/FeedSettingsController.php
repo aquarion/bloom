@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
 use App\Models\SocialAccount;
+use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -93,20 +94,51 @@ class FeedSettingsController extends Controller
     }
 
     /**
-     * Re-reads the user row under a lock before merging, so two near-simultaneous
-     * reveals add to the stored whitelist instead of the last write dropping the other's entries.
-     *
+     * Remembers which mode the feed was last played in, so that /feed can open it.
+     * The page calls this once it's showing, rather than the feed routes saving it,
+     * because the menu prefetches both modes before either is chosen.
+     */
+    public function rememberMode(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'mode' => ['required', Rule::in(['standard', 'sequential'])],
+        ]);
+
+        $this->changePreference($request, 'last_feed_mode', fn (): string => $validated['mode']);
+
+        return response()->json(null, 204);
+    }
+
+    /**
      * @param  array<int, string>  $additions
      */
     private function mergeIntoWhitelist(Request $request, string $preferenceKey, array $additions): void
     {
-        DB::transaction(function () use ($request, $preferenceKey, $additions): void {
-            $user = $request->user()->newQuery()->lockForUpdate()->findOrFail($request->user()->getKey());
-            $whitelist = $user->getPreference($preferenceKey, []);
-            $merged = array_values(array_unique([...$whitelist, ...$additions]));
+        $this->changePreference(
+            $request,
+            $preferenceKey,
+            fn (?array $whitelist): array => array_values(array_unique([...($whitelist ?? []), ...$additions])),
+        );
+    }
 
-            if ($merged !== $whitelist) {
-                $user->setPreference($preferenceKey, $merged);
+    /**
+     * Re-reads the user row under a lock before changing one preference. They all
+     * share a column, so without it the last of two near-simultaneous writes would undo the other.
+     *
+     * @param  Closure(mixed): mixed  $change  Given the stored value, returns the new one.
+     */
+    private function changePreference(Request $request, string $preferenceKey, Closure $change): void
+    {
+        DB::transaction(function () use ($request, $preferenceKey, $change): void {
+            $user = $request->user()->newQuery()->lockForUpdate()->findOrFail($request->user()->getKey());
+            $stored = $user->getPreference($preferenceKey);
+            $changed = $change($stored);
+
+            if ($changed !== $stored) {
+                // Not setPreference(), which also stores every default. This runs for everyone who
+                // opens the feed, so a later change to a default would never reach them.
+                $user->feed_preferences = [...($user->feed_preferences ?? []), $preferenceKey => $changed];
+                $user->saveOrFail();
             }
         });
     }

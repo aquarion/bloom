@@ -15,7 +15,7 @@ A full-screen, auto-advancing social media reader for Mastodon and Bluesky. Desi
 - Hashtags shown as pills beside the post ([how hashtags are handled](docs/hashtags.md))
 - Pause/resume with the in-feed button
 - Progress bar counts down to the next post
-- Sequential mode, which plays recent posts oldest first and then stays live
+- Two feed modes: Loop recent goes round your recent posts, and Keep up plays them oldest first and then stays live
 
 ## Stack
 

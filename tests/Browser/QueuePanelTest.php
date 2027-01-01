@@ -32,6 +32,6 @@ test('clicking a post in the queue carries on from there', function (string $url
         ->assertNoJavaScriptErrors();
 })->with([
     // Long enough that the feed doesn't loop yet, which would bring the second post back.
-    'standard' => ['/feed', ['First post', 'Second post', 'Third post', 'Fourth post', 'Fifth post', 'Sixth post', 'Seventh post', 'Eighth post', 'Ninth post'], 9, 7],
-    'sequential' => ['/feed/sequential', ['Fourth post', 'Third post', 'Second post', 'First post'], 4, 2],
+    'Loop recent' => ['/feed/loop', ['First post', 'Second post', 'Third post', 'Fourth post', 'Fifth post', 'Sixth post', 'Seventh post', 'Eighth post', 'Ninth post'], 9, 7],
+    'Keep up' => ['/feed/keep-up', ['Fourth post', 'Third post', 'Second post', 'First post'], 4, 2],
 ]);

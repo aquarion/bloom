@@ -11,10 +11,10 @@ import type { NavItem } from '@/types';
 
 export function NavMain({
     items = [],
-    label = 'Platform',
+    label,
 }: {
     items: NavItem[];
-    label?: string;
+    label: string;
 }) {
     const { isCurrentUrl } = useCurrentUrl();
 

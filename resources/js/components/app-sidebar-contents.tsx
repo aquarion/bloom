@@ -4,7 +4,7 @@ import {
     FolderGit2,
     ListOrdered,
     LogOut,
-    Rss,
+    Repeat,
     ShieldCheck,
     SlidersHorizontal,
     User,
@@ -26,7 +26,7 @@ import { cleanupMobileNavigation } from '@/hooks/use-mobile-navigation';
 import { feed, logout } from '@/routes';
 import { edit as connectionsEdit } from '@/routes/connections';
 import { show as docsShow } from '@/routes/docs';
-import { sequential } from '@/routes/feed';
+import { keepUp, loop } from '@/routes/feed';
 import { edit as feedSettingsEdit } from '@/routes/feed/settings';
 import { edit as profileEdit } from '@/routes/profile';
 import { edit as securityEdit } from '@/routes/security';
@@ -45,15 +45,15 @@ const footerNavItems: NavItem[] = [
     },
 ];
 
-const platformNavItems: NavItem[] = [
+const feedNavItems: NavItem[] = [
     {
-        title: 'Feed',
-        href: feed(),
-        icon: Rss,
+        title: 'Loop recent',
+        href: loop(),
+        icon: Repeat,
     },
     {
-        title: 'Sequential',
-        href: sequential(),
+        title: 'Keep up',
+        href: keepUp(),
         icon: ListOrdered,
     },
     {
@@ -95,7 +95,8 @@ export function AppSidebarContents() {
                 <SidebarMenu>
                     <SidebarMenuItem>
                         <SidebarMenuButton size="lg" asChild>
-                            <Link href={feed()} prefetch>
+                            {/* Not prefetched: where this leads changes with the mode. */}
+                            <Link href={feed()}>
                                 <AppLogo />
                             </Link>
                         </SidebarMenuButton>
@@ -109,7 +110,7 @@ export function AppSidebarContents() {
             </SidebarHeader>
 
             <SidebarContent>
-                <NavMain items={platformNavItems} />
+                <NavMain items={feedNavItems} label="Feed" />
                 <NavMain items={settingsNavItems} label="Settings" />
             </SidebarContent>
 

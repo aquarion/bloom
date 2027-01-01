@@ -1,9 +1,16 @@
 ---
 title: Legal Changes
-last_updated: "2026-12-24"
+last_updated: "2027-01-01"
 ---
 
 A record of changes to our Privacy Policy and Cookie Policy, newest first.
+
+## 2027-01-01 — Feed preferences
+
+Privacy Policy updated to list your feed preferences, which Bloom already stored but the policy only mentioned under inactive accounts. It now covers:
+
+- what they include, such as the words you mute and how content warnings are treated
+- our legal basis for storing them, and how long we keep them
 
 ## 2026-12-24 — Connecting Bluesky accounts
 

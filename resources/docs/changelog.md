@@ -1,6 +1,6 @@
 ---
 title: Changelog
-last_updated: "2026-12-31"
+last_updated: "2027-01-01"
 ---
 
 Notable changes to the Bloom application, newest first.
@@ -18,6 +18,11 @@ Notable changes to the Bloom application, newest first.
 
 - **Fixed** — when a post quoted a Bluesky post that was only a picture, video or link, Bloom didn't show the quoted post at all. A quoted picture with no text is now shown large, above the comment.
 - **Fixed** — pictures in quoted posts that also had text were left out, on both Mastodon and Bluesky. They now appear as a small thumbnail beside the text, unless they're marked sensitive.
+
+### 2027-01-01 — Milestone 1.21.4
+
+- **Clearer names for the feed modes** — "Feed" is now **Loop recent**, and "Sequential" is now **Keep up**. When you switch, a message at the top says what the mode does.
+- **Bloom remembers your mode** — it opens in the mode you last used in that browser. Each mode also has its own address, so you can bookmark either one.
 
 ## 2026-12-28 — Milestone 1.20 - Reduced Motion support
 

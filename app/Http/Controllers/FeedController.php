@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Config;
 use Inertia\Inertia;
@@ -9,15 +10,30 @@ use Inertia\Response;
 
 class FeedController extends Controller
 {
-    public function index(Request $request): Response
+    /**
+     * Opens the mode this browser played last. The page sets the cookie itself (see
+     * useFeedModeTip), because the menu prefetches both modes before either is chosen.
+     */
+    public function index(Request $request): RedirectResponse
+    {
+        return redirect()->route(
+            $request->cookie('feed_mode') === 'sequential' ? 'feed.keep-up' : 'feed.loop',
+        );
+    }
+
+    /**
+     * "Loop recent" in the menu.
+     */
+    public function loop(Request $request): Response
     {
         return $this->renderFeed($request, 'standard');
     }
 
     /**
-     * The same page, playing the latest posts oldest first and then staying live.
+     * "Keep up" in the menu: the same page, playing the latest posts oldest first and
+     * then staying live.
      */
-    public function sequential(Request $request): Response
+    public function keepUp(Request $request): Response
     {
         return $this->renderFeed($request, 'sequential');
     }

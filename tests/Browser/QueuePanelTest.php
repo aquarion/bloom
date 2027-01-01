@@ -31,6 +31,6 @@ test('clicking a post in the queue carries on from there', function (string $url
         ->assertDontSee('Second post')
         ->assertNoJavaScriptErrors();
 })->with([
-    'standard' => ['/feed', ['First post', 'Second post', 'Third post', 'Fourth post']],
-    'sequential' => ['/feed/sequential', ['Fourth post', 'Third post', 'Second post', 'First post']],
+    'Loop recent' => ['/feed/loop', ['First post', 'Second post', 'Third post', 'Fourth post']],
+    'Keep up' => ['/feed/keep-up', ['Fourth post', 'Third post', 'Second post', 'First post']],
 ]);

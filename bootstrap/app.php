@@ -23,7 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'passkey.confirmed' => EnsurePasskeyConfirmed::class,
         ]);
 
-        $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
+        $middleware->encryptCookies(except: ['appearance', 'feed_mode', 'sidebar_state']);
 
         $middleware->web(append: [
             RecordUserActivity::class,

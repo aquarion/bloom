@@ -9,7 +9,7 @@ uses(RefreshDatabase::class);
 it('renders the feed page for authenticated users', function () {
     $user = User::factory()->withPasskey()->create();
 
-    $response = $this->actingAs($user)->withoutVite()->get(route('feed'));
+    $response = $this->actingAs($user)->withoutVite()->get(route('feed.loop'));
 
     $response->assertInertia(fn ($page) => $page->component('feed', false)
         ->has('accounts')
@@ -20,7 +20,7 @@ it('passes the user\'s account ids so the frontend can fetch each one directly',
     $user = User::factory()->withPasskey()->create();
     $accounts = SocialAccount::factory()->for($user)->count(2)->create();
 
-    $response = $this->actingAs($user)->withoutVite()->get(route('feed'));
+    $response = $this->actingAs($user)->withoutVite()->get(route('feed.loop'));
 
     $response->assertInertia(fn ($page) => $page->component('feed', false)
         ->where('accounts', fn ($value) => collect($value)->pluck('id')->sort()->values()->all()
@@ -37,7 +37,7 @@ it('passes the persisted cw author whitelist to the feed page', function () {
         'feed_preferences' => ['cw_author_whitelist' => ['@alice@mastodon.social']],
     ]);
 
-    $response = $this->actingAs($user)->withoutVite()->get(route('feed'));
+    $response = $this->actingAs($user)->withoutVite()->get(route('feed.loop'));
 
     $response->assertInertia(fn ($page) => $page->component('feed', false)
         ->where('cwAuthorWhitelist', ['@alice@mastodon.social'])
@@ -49,7 +49,7 @@ it('passes the persisted cw label whitelist to the feed page', function () {
         'feed_preferences' => ['cw_label_whitelist' => ['generic']],
     ]);
 
-    $this->actingAs($user)->withoutVite()->get(route('feed'))
+    $this->actingAs($user)->withoutVite()->get(route('feed.loop'))
         ->assertInertia(fn ($page) => $page->component('feed', false)
             ->where('cwLabelWhitelist', ['generic'])
         );
@@ -60,7 +60,7 @@ it('passes the persisted reduce_motion preference to the feed page', function ()
         'feed_preferences' => ['reduce_motion' => true],
     ]);
 
-    $response = $this->actingAs($user)->withoutVite()->get(route('feed'));
+    $response = $this->actingAs($user)->withoutVite()->get(route('feed.loop'));
 
     $response->assertInertia(fn ($page) => $page->component('feed', false)
         ->where('reduceMotion', true)
@@ -70,30 +70,45 @@ it('passes the persisted reduce_motion preference to the feed page', function ()
 it('leaves reduceMotion null on the feed page until the user chooses', function () {
     $user = User::factory()->withPasskey()->create();
 
-    $response = $this->actingAs($user)->withoutVite()->get(route('feed'));
+    $response = $this->actingAs($user)->withoutVite()->get(route('feed.loop'));
 
     $response->assertInertia(fn ($page) => $page->component('feed', false)
         ->where('reduceMotion', null)
     );
 });
 
-it('renders the feed page in sequential mode', function () {
+it('renders each mode at its own address', function (string $url, string $mode) {
     $user = User::factory()->withPasskey()->create();
 
-    $this->actingAs($user)->withoutVite()->get('/feed/sequential')
+    $this->actingAs($user)->withoutVite()->get($url)
         ->assertInertia(fn ($page) => $page->component('feed', false)
-            ->where('mode', 'sequential')
+            ->where('mode', $mode)
             ->has('accounts')
         );
-});
+})->with([
+    'Loop recent' => ['/feed/loop', 'standard'],
+    'Keep up' => ['/feed/keep-up', 'sequential'],
+]);
 
-it('renders the ordinary feed in standard mode', function () {
+it('opens the mode this browser played last', function (?string $lastMode, string $route) {
+    $user = User::factory()->withPasskey()->create();
+    $cookies = $lastMode === null ? [] : ['feed_mode' => $lastMode];
+
+    $this->actingAs($user)->withUnencryptedCookies($cookies)->get('/feed')
+        ->assertRedirect(route($route));
+})->with([
+    'nothing yet' => [null, 'feed.loop'],
+    'Loop recent' => ['standard', 'feed.loop'],
+    'Keep up' => ['sequential', 'feed.keep-up'],
+    'an unknown mode' => ['nonsense', 'feed.loop'],
+]);
+
+it('sends the old sequential address to Keep up', function () {
     $user = User::factory()->withPasskey()->create();
 
-    $this->actingAs($user)->withoutVite()->get(route('feed'))
-        ->assertInertia(fn ($page) => $page->where('mode', 'standard'));
+    $this->actingAs($user)->get('/feed/sequential')->assertRedirect('/feed/keep-up');
 });
 
-it('redirects guests from sequential mode to login', function () {
-    $this->get(route('feed.sequential'))->assertRedirect(route('login'));
-});
+it('redirects guests from both modes to login', function (string $route) {
+    $this->get(route($route))->assertRedirect(route('login'));
+})->with(['feed.loop', 'feed.keep-up']);

@@ -105,13 +105,16 @@ describe('AppSidebarContents — version label link', () => {
 });
 
 describe('AppSidebarContents — feed modes', () => {
-    it('lists Sequential straight after Feed', () => {
+    it('lists both modes under Feed, each with its own address', () => {
         renderSidebar();
 
-        const names = screen.getAllByRole('link').map((l) => l.textContent);
-        expect(names[names.indexOf('Feed') + 1]).toBe('Sequential');
+        expect(screen.getByText('Feed')).toBeInTheDocument();
         expect(
-            screen.getByRole('link', { name: 'Sequential' }),
-        ).toHaveAttribute('href', '/feed/sequential');
+            screen.getByRole('link', { name: 'Loop recent' }),
+        ).toHaveAttribute('href', '/feed/loop');
+        expect(screen.getByRole('link', { name: 'Keep up' })).toHaveAttribute(
+            'href',
+            '/feed/keep-up',
+        );
     });
 });

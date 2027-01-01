@@ -76,16 +76,14 @@ describe('QueuePanel', () => {
         expect(screen.getByText('Bob')).toBeInTheDocument();
     });
 
-    it('lists a post once when going back past a loop leaves it in the queue twice', async () => {
+    it('lists posts once, in playing order, when going back past a loop leaves them in the queue twice', async () => {
         const user = userEvent.setup();
+        const post = (name: string) =>
+            makePost({ id: name, author_name: name });
         render(
             <QueuePanel
-                current={makePost({ id: 'p1' })}
-                queue={[
-                    makePost({ id: 'p2', author_name: 'Bob' }),
-                    makePost({ id: 'p1' }),
-                    makePost({ id: 'p2', author_name: 'Bob' }),
-                ]}
+                current={post('Bea')}
+                queue={['Cat', 'Dan', 'Ann', 'Bea', 'Cat'].map(post)}
                 debugEnabled={false}
                 onSelectPost={vi.fn()}
             />,
@@ -95,13 +93,13 @@ describe('QueuePanel', () => {
             screen.getByRole('button', { name: 'Show upcoming posts' }),
         );
 
-        expect(screen.getByText('Up next · 2 posts')).toBeInTheDocument();
+        expect(screen.getByText('Up next · 4 posts')).toBeInTheDocument();
         expect(screen.getAllByText('NOW')).toHaveLength(1);
         expect(
             screen
-                .getByText('NOW')
-                .compareDocumentPosition(screen.getByText('Bob')),
-        ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+                .getAllByText(/^(Ann|Bea|Cat|Dan)$/)
+                .map((name) => name.textContent),
+        ).toEqual(['Bea', 'Cat', 'Dan', 'Ann']);
     });
 
     it('marks the current post with NOW', async () => {

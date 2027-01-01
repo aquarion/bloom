@@ -40,19 +40,19 @@ export default function FeedSettings({
 
     return (
         <SettingsPageLayout>
-            <Head title="Feed settings" />
-            <h1 className="sr-only">Feed settings</h1>
+            <Head title="Bloom Settings" />
+            <h1 className="sr-only">Bloom Settings</h1>
 
             <form onSubmit={submit} className="space-y-6">
                 <Heading
                     variant="small"
-                    title="Feed settings"
+                    title="Bloom Settings"
                     description="Control what appears in your feed."
                 />
 
                 {status === 'feed-settings-updated' && (
                     <p className="text-sm font-medium text-green-600">
-                        Feed settings saved.
+                        Bloom Settings saved.
                     </p>
                 )}
 
@@ -114,7 +114,7 @@ export default function FeedSettings({
 FeedSettings.layout = {
     breadcrumbs: [
         {
-            title: 'Feed settings',
+            title: 'Bloom Settings',
             href: '/settings/feed',
         },
     ],

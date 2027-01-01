@@ -3,7 +3,7 @@ title: Changelog
 last_updated: "2027-01-01"
 ---
 
-Notable changes to the Bloom application, newest first.
+Notable changes to the Bloom application, newest first. Any versions not listed here are automated deployment or dependency version updates with no user-facing changes.
 
 ## 2026-12-29 — Milestone 1.21 - Sequential mode
 

@@ -30,6 +30,7 @@ Notable changes to the Bloom application, newest first. Any versions not listed 
 - **Tidier menu** — the Feed section is now called **Bloom**, and Settings is now **Configuration**. Accounts has moved into Configuration, and "Feed Settings" is now **Bloom Settings**. The pages themselves work as before.
 - **Privacy and cookies in the menu** — the bottom of the menu now says who makes Bloom and links to both the Privacy Policy and the Cookie Policy. The single "Terms and Conditions" link, which opened the Privacy Policy, is gone.
 - **Motion setting** — the Reduce motion tick box is now a choice of **Low**, **High** or **System**, like the theme. System follows your device, and you can now go back to it after choosing one of the others. Your existing choice carries over: on is now Low, and off is now High.
+- **Fixed** — pressing Save on Bloom Settings, or on one account's feed settings in Accounts, saved your changes without saying so. Both pages now tell you.
 
 ## 2026-12-28 — Milestone 1.20 - Reduced Motion support
 

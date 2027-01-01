@@ -13,6 +13,23 @@ it('renders the feed settings page', function () {
     );
 });
 
+it('tells the settings page that the settings were saved, once', function () {
+    $user = User::factory()->withPasskey()->create();
+
+    $this->actingAs($user)->withoutVite()->followingRedirects()
+        ->from(route('feed.settings.edit'))
+        ->put(route('feed.settings.update'), [
+            'cw_behavior' => 'blur',
+            'sensitive_media_behavior' => 'blur',
+        ])
+        ->assertInertia(fn ($page) => $page->component('settings/feed', false)
+            ->where('status', 'feed-settings-updated')
+        );
+
+    $this->get(route('feed.settings.edit'))
+        ->assertInertia(fn ($page) => $page->where('status', null));
+});
+
 it('updates user feed preferences', function () {
     $user = User::factory()->withPasskey()->create();
 

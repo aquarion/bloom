@@ -229,6 +229,19 @@ describe('Connections', () => {
         ).toBeInTheDocument();
     });
 
+    it('says when the feed settings of an account were saved', () => {
+        render(
+            <Connections
+                connections={[]}
+                status="account-feed-settings-updated"
+            />,
+        );
+
+        expect(
+            screen.getByText('Feed settings saved for that account.'),
+        ).toBeInTheDocument();
+    });
+
     it('renders a bluesky-specific status message', () => {
         render(<Connections connections={[]} status="bluesky-connected" />);
 

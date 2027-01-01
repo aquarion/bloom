@@ -8,7 +8,8 @@ on:
     # Not 'edited': it also fires for title and description edits, and even a
     # run that skips every job reports skipped checks over the real ones.
     # ci-retarget.yml covers the one edit that matters, a new base branch.
-    types: [opened, synchronize, reopened]
+    # 'ready_for_review' builds and deploys what a draft only tested.
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -158,8 +159,12 @@ jobs:
   build-and-push:
     needs: [test, browser-tests]
     runs-on: ubuntu-latest
+    # Drafts stop after the tests. The build has to stop too, not just
+    # deploy-staging, because it moves the 'staging' image tag that the
+    # server pulls.
     if: |
       github.ref != 'refs/heads/dependabot-updates' &&
+      !github.event.pull_request.draft &&
       (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     permissions:
       contents: read

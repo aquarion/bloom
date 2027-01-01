@@ -1,6 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppSidebarContents } from '@/components/app-sidebar-contents';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -40,27 +40,48 @@ function renderSidebar() {
     );
 }
 
-describe('AppSidebarContents — legal docs link', () => {
-    it('shows a single "Terms and Conditions" link pointing at the privacy doc', () => {
-        renderSidebar();
-
-        const link = screen.getByRole('link', {
-            name: 'Terms and Conditions',
-        });
-        expect(link).toHaveAttribute('href', '/docs/privacy');
+describe('AppSidebarContents — credit and legal links', () => {
+    beforeEach(() => {
+        mockAppVersion = null;
+        vi.useFakeTimers({ now: new Date('2031-06-15T12:00:00Z') });
     });
 
-    it('no longer shows the separate Privacy Policy, Cookie Policy, or Legal Changes links', () => {
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it('credits Istic Networks with the current year and the version', () => {
+        mockAppVersion = { label: 'v1.12.0', url: null };
+        renderSidebar();
+
+        const maker = screen.getByRole('link', { name: 'Istic Networks ltd.' });
+        expect(maker).toHaveAttribute('href', 'https://istic.co/');
+        expect(maker.closest('p')).toHaveTextContent(
+            /^© Istic Networks ltd\. 2031 - v1\.12\.0$/,
+        );
+    });
+
+    it('leaves out the dash when there is no version', () => {
         renderSidebar();
 
         expect(
-            screen.queryByRole('link', { name: 'Privacy Policy' }),
-        ).not.toBeInTheDocument();
+            screen
+                .getByRole('link', { name: 'Istic Networks ltd.' })
+                .closest('p'),
+        ).toHaveTextContent(/^© Istic Networks ltd\. 2031$/);
+    });
+
+    it('links to both policies in place of "Terms and Conditions"', () => {
+        renderSidebar();
+
         expect(
-            screen.queryByRole('link', { name: 'Cookie Policy' }),
-        ).not.toBeInTheDocument();
+            screen.getByRole('link', { name: 'Privacy Policy' }),
+        ).toHaveAttribute('href', '/docs/privacy');
         expect(
-            screen.queryByRole('link', { name: 'Legal Changes' }),
+            screen.getByRole('link', { name: 'Cookies Policy' }),
+        ).toHaveAttribute('href', '/docs/cookies');
+        expect(
+            screen.queryByRole('link', { name: 'Terms and Conditions' }),
         ).not.toBeInTheDocument();
     });
 });
@@ -105,10 +126,9 @@ describe('AppSidebarContents — version label link', () => {
 });
 
 describe('AppSidebarContents — feed modes', () => {
-    it('lists both modes under Feed, each with its own address', () => {
+    it('lists both modes, each with its own address', () => {
         renderSidebar();
 
-        expect(screen.getByText('Feed')).toBeInTheDocument();
         expect(
             screen.getByRole('link', { name: 'Loop recent' }),
         ).toHaveAttribute('href', '/feed/loop');
@@ -116,5 +136,39 @@ describe('AppSidebarContents — feed modes', () => {
             'href',
             '/feed/keep-up',
         );
+    });
+});
+
+describe('AppSidebarContents — menu sections', () => {
+    function linksInSection(label: string) {
+        const section = screen
+            .getByText(label, { selector: '[data-sidebar="group-label"]' })
+            .closest<HTMLElement>('[data-sidebar="group"]')!;
+
+        return within(section)
+            .getAllByRole('link')
+            .map((link) => [link.textContent, link.getAttribute('href')]);
+    }
+
+    it('keeps only the feed modes under Bloom', () => {
+        renderSidebar();
+
+        expect(linksInSection('Bloom')).toEqual([
+            ['Loop recent', '/feed/loop'],
+            ['Keep up', '/feed/keep-up'],
+        ]);
+    });
+
+    it('lists Accounts and Bloom Settings under Configuration', () => {
+        renderSidebar();
+
+        expect(linksInSection('Configuration')).toEqual([
+            ['Accounts', '/settings/connections'],
+            ['Profile', '/settings/profile'],
+            ['Security', '/settings/security'],
+            ['Bloom Settings', '/settings/feed'],
+        ]);
+        expect(screen.queryByText('Settings')).not.toBeInTheDocument();
+        expect(screen.queryByText('Feed Settings')).not.toBeInTheDocument();
     });
 });

@@ -29,6 +29,8 @@ class User extends Authenticatable
         'cw_author_whitelist' => [],
         // Null until the user chooses, which means following their device's setting.
         'reduce_motion' => null,
+        // 'standard' or 'sequential'. Null until the user has opened the feed.
+        'last_feed_mode' => null,
     ];
 
     protected $casts = [

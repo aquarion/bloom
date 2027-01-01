@@ -1,13 +1,9 @@
 ---
 title: Legal Changes
-last_updated: "2027-01-01"
+last_updated: "2026-12-24"
 ---
 
 A record of changes to our Privacy Policy and Cookie Policy, newest first.
-
-## 2027-01-01 — Remembering your feed mode
-
-Cookie Policy updated to cover a new cookie, which remembers the feed mode you last used so that Bloom opens in it next time.
 
 ## 2026-12-24 — Connecting Bluesky accounts
 

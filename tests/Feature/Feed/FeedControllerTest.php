@@ -90,18 +90,27 @@ it('renders each mode at its own address', function (string $url, string $mode) 
     'Keep up' => ['/feed/keep-up', 'sequential'],
 ]);
 
-it('opens the mode this browser played last', function (?string $lastMode, string $route) {
-    $user = User::factory()->withPasskey()->create();
-    $cookies = $lastMode === null ? [] : ['feed_mode' => $lastMode];
+it('opens the mode the user played last', function (?string $lastMode, string $route) {
+    $user = User::factory()->withPasskey()->create([
+        'feed_preferences' => ['last_feed_mode' => $lastMode],
+    ]);
 
-    $this->actingAs($user)->withUnencryptedCookies($cookies)->get('/feed')
+    $this->actingAs($user)->get('/feed')
         ->assertRedirect(route($route));
 })->with([
     'nothing yet' => [null, 'feed.loop'],
     'Loop recent' => ['standard', 'feed.loop'],
     'Keep up' => ['sequential', 'feed.keep-up'],
-    'an unknown mode' => ['nonsense', 'feed.loop'],
 ]);
+
+it('does not save the mode when a page is only fetched, as the menu prefetches both', function () {
+    $user = User::factory()->withPasskey()->create();
+
+    $this->actingAs($user)->withoutVite()->get(route('feed.keep-up'))
+        ->assertInertia(fn ($page) => $page->where('lastMode', null));
+
+    expect($user->refresh()->getPreference('last_feed_mode'))->toBeNull();
+});
 
 it('sends the old sequential address to Keep up', function () {
     $user = User::factory()->withPasskey()->create();

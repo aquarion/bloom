@@ -22,7 +22,7 @@ Notable changes to the Bloom application, newest first.
 ### 2027-01-01 — Milestone 1.21.4
 
 - **Clearer names for the feed modes** — "Feed" is now **Loop recent**, and "Sequential" is now **Keep up**. When you switch, a message at the top says what the mode does.
-- **Bloom remembers your mode** — it opens in the mode you last used in that browser. Each mode also has its own address, so you can bookmark either one.
+- **Bloom remembers your mode** — it opens in the mode you last used, on any device. Each mode also has its own address, so you can bookmark either one.
 
 ## 2026-12-28 — Milestone 1.20 - Reduced Motion support
 

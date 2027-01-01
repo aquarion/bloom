@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { createContext, use, useRef, useState } from 'react';
 import FeedSettingsController from '@/actions/App/Http/Controllers/Settings/FeedSettingsController';
-import { getXsrfToken } from '@/lib/csrf';
 import type { CwLike } from '@/lib/cw';
+import { postInBackground } from '@/lib/postInBackground';
 import type { CwCategory } from '@/types/post';
 
 interface CwContextValue {
@@ -14,42 +14,16 @@ interface CwContextValue {
 
 const CwContext = createContext<CwContextValue | null>(null);
 
-/**
- * Best-effort background persist — the reveal already applies locally for this
- * session regardless of whether this succeeds, so failures are swallowed rather
- * than surfaced (there's no useful recovery action from inside a reveal click).
- */
 function persistAuthorWhitelist(authorHandle: string) {
-    try {
-        fetch(FeedSettingsController.whitelistAuthor.url(), {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                Accept: 'application/json',
-                'X-XSRF-TOKEN': getXsrfToken(),
-            },
-            body: JSON.stringify({ author_handle: authorHandle }),
-        }).catch(() => {});
-    } catch {
-        // getXsrfToken() throws when the session cookie is missing.
-    }
+    postInBackground(FeedSettingsController.whitelistAuthor.url(), {
+        author_handle: authorHandle,
+    });
 }
 
-/** Best-effort background persist, same swallow-failures rationale as persistAuthorWhitelist. */
 function persistCategoryWhitelist(categories: CwCategory[]) {
-    try {
-        fetch(FeedSettingsController.whitelistCwCategories.url(), {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                Accept: 'application/json',
-                'X-XSRF-TOKEN': getXsrfToken(),
-            },
-            body: JSON.stringify({ categories }),
-        }).catch(() => {});
-    } catch {
-        // getXsrfToken() throws when the session cookie is missing.
-    }
+    postInBackground(FeedSettingsController.whitelistCwCategories.url(), {
+        categories,
+    });
 }
 
 export function CwStateProvider({

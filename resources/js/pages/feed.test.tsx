@@ -106,6 +106,7 @@ const oneAccount = [{ id: 1 }];
 
 const defaultProps = {
     mode: 'standard' as const,
+    lastMode: 'standard' as const,
     accounts: oneAccount,
     feedBufferSize: 200,
     debugEnabled: false,

@@ -34,6 +34,7 @@ type FeedViewProps = {
 
 export default function Feed(
     props: FeedViewProps & {
+        lastMode: FeedMode | null;
         cwAuthorWhitelist: string[];
         cwLabelWhitelist: CwCategory[];
     },
@@ -49,7 +50,11 @@ export default function Feed(
             initialLabelWhitelist={props.cwLabelWhitelist}
         >
             <ModeFeed {...props} />
-            <FeedModeTip key={props.mode} mode={props.mode} />
+            <FeedModeTip
+                key={props.mode}
+                mode={props.mode}
+                savedMode={props.lastMode}
+            />
         </CwStateProvider>
     );
 }

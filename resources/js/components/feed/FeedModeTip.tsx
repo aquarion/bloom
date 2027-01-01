@@ -16,8 +16,14 @@ const MODE_TIPS: Record<FeedMode, { name: string; description: string }> = {
 };
 
 // Says what a mode does when you switch to it. The menu only has room for names.
-export function FeedModeTip({ mode }: { mode: FeedMode }) {
-    const { visible, dismiss } = useFeedModeTip(mode);
+export function FeedModeTip({
+    mode,
+    savedMode,
+}: {
+    mode: FeedMode;
+    savedMode: FeedMode | null;
+}) {
+    const { visible, dismiss } = useFeedModeTip(mode, savedMode);
     const { name, description } = MODE_TIPS[mode];
 
     return (

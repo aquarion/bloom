@@ -1,15 +1,22 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getCookie } from '@/lib/cookies';
+import { postInBackground } from '@/lib/postInBackground';
 import type { FeedMode } from '@/types/feed';
-import { useFeedModeTip } from './useFeedModeTip';
+import type * as FeedModeTipModule from './useFeedModeTip';
 
-const play = (mode: FeedMode) => renderHook(() => useFeedModeTip(mode));
+vi.mock('@/lib/postInBackground', () => ({ postInBackground: vi.fn() }));
 
-beforeEach(() => {
+// A fresh copy for each test, as the hook remembers what this tab played.
+let useFeedModeTip: typeof FeedModeTipModule.useFeedModeTip;
+
+const play = (mode: FeedMode, savedMode: FeedMode | null) =>
+    renderHook(() => useFeedModeTip(mode, savedMode));
+
+beforeEach(async () => {
+    vi.resetModules();
+    vi.mocked(postInBackground).mockClear();
+    ({ useFeedModeTip } = await import('./useFeedModeTip'));
     vi.useFakeTimers();
-    // biome-ignore lint/suspicious/noDocumentCookie: clears what the last test set
-    document.cookie = 'feed_mode=;path=/;max-age=0';
 });
 
 afterEach(() => {
@@ -17,31 +24,38 @@ afterEach(() => {
 });
 
 describe('useFeedModeTip', () => {
-    it('shows the tip and remembers the mode the first time', () => {
-        const { result } = play('standard');
+    it('shows the tip and saves the mode the first time', () => {
+        const { result } = play('standard', null);
 
         expect(result.current.visible).toBe(true);
-        expect(getCookie('feed_mode')).toBe('standard');
+        expect(postInBackground).toHaveBeenCalledWith(
+            '/settings/feed/last-mode',
+            { mode: 'standard' },
+        );
     });
 
-    it('stays hidden when the same mode is opened again', () => {
-        play('standard').unmount();
+    it('stays hidden when the saved mode is opened again', () => {
+        const { result } = play('sequential', 'sequential');
 
-        expect(play('standard').result.current.visible).toBe(false);
+        expect(result.current.visible).toBe(false);
     });
 
-    it('shows the tip on every switch, in both directions', () => {
-        play('standard').unmount();
+    it('shows the tip on every switch, even if the saved mode is out of date', () => {
+        play('sequential', 'sequential').unmount();
+        play('standard', 'sequential').unmount();
 
-        const keepUp = play('sequential');
-        expect(keepUp.result.current.visible).toBe(true);
-        keepUp.unmount();
+        // As when the menu prefetched this page before the switch to standard.
+        const { result } = play('sequential', 'sequential');
 
-        expect(play('standard').result.current.visible).toBe(true);
+        expect(result.current.visible).toBe(true);
+        expect(postInBackground).toHaveBeenLastCalledWith(
+            '/settings/feed/last-mode',
+            { mode: 'sequential' },
+        );
     });
 
     it('hides when dismissed', () => {
-        const { result } = play('standard');
+        const { result } = play('standard', null);
 
         act(() => result.current.dismiss());
 
@@ -49,7 +63,7 @@ describe('useFeedModeTip', () => {
     });
 
     it('hides by itself after a while', () => {
-        const { result } = play('standard');
+        const { result } = play('standard', null);
 
         act(() => vi.advanceTimersByTime(10_000));
 

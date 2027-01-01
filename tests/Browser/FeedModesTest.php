@@ -38,7 +38,7 @@ test('switching mode explains it, and /feed goes back to the last one', function
 
     $this->actingAs($user);
 
-    visit('/feed')
+    $page = visit('/feed')
         ->assertPathIs('/feed/loop')
         ->assertSee('then starts again')
         ->click('[aria-label="Dismiss tip"]')
@@ -47,7 +47,12 @@ test('switching mode explains it, and /feed goes back to the last one', function
         ->click('Keep up')
         ->assertPathIs('/feed/keep-up')
         ->assertSee('then new ones as they arrive')
-        ->navigate('/feed')
+        ->wait(1);
+
+    // Requests here share this user object, where real ones each load their own.
+    $user->refresh();
+
+    $page->navigate('/feed')
         ->assertPathIs('/feed/keep-up')
         ->assertDontSee('then new ones as they arrive')
         ->assertNoJavaScriptErrors();

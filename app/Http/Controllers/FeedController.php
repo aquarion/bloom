@@ -11,13 +11,12 @@ use Inertia\Response;
 class FeedController extends Controller
 {
     /**
-     * Opens the mode this browser played last. The page sets the cookie itself (see
-     * useFeedModeTip), because the menu prefetches both modes before either is chosen.
+     * Opens the mode the user played last, on any device.
      */
     public function index(Request $request): RedirectResponse
     {
         return redirect()->route(
-            $request->cookie('feed_mode') === 'sequential' ? 'feed.keep-up' : 'feed.loop',
+            $request->user()->getPreference('last_feed_mode') === 'sequential' ? 'feed.keep-up' : 'feed.loop',
         );
     }
 
@@ -48,6 +47,7 @@ class FeedController extends Controller
 
         return Inertia::render('feed', [
             'mode' => $mode,
+            'lastMode' => $user->getPreference('last_feed_mode'),
             // Cheap (no provider API calls) — sent eagerly so the frontend can
             // immediately fire one request per account (see FeedAccountController)
             // instead of waiting on a single all-accounts fetch.

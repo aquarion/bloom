@@ -70,6 +70,7 @@ Route::middleware(['auth', 'passkey.exists'])->group(function () {
     Route::get('settings/feed', [FeedSettingsController::class, 'edit'])->name('feed.settings.edit');
     Route::put('settings/feed', [FeedSettingsController::class, 'update'])->name('feed.settings.update');
     Route::put('settings/connections/{account}/feed', [FeedSettingsController::class, 'updateAccount'])->name('connections.feed.update');
+    Route::post('settings/feed/last-mode', [FeedSettingsController::class, 'rememberMode'])->name('feed.settings.remember-mode');
     Route::post('settings/feed/whitelisted-authors', [FeedSettingsController::class, 'whitelistAuthor'])->name('feed.settings.whitelist-author');
     Route::post('settings/feed/whitelisted-cw-categories', [FeedSettingsController::class, 'whitelistCwCategories'])->name('feed.settings.whitelist-cw-categories');
 

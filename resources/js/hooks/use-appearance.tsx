@@ -1,5 +1,4 @@
 import { useSyncExternalStore } from 'react';
-import { setCookie } from '@/lib/cookies';
 
 export type ResolvedAppearance = 'light' | 'dark';
 export type Appearance = ResolvedAppearance | 'system';
@@ -19,6 +18,16 @@ const prefersDark = (): boolean => {
     }
 
     return window.matchMedia('(prefers-color-scheme: dark)').matches;
+};
+
+const setCookie = (name: string, value: string, days = 365): void => {
+    if (typeof document === 'undefined') {
+        return;
+    }
+
+    const maxAge = days * 24 * 60 * 60;
+    // biome-ignore lint/suspicious/noDocumentCookie: cookie needed for SSR theme detection
+    document.cookie = `${name}=${value};path=/;max-age=${maxAge};SameSite=Lax`;
 };
 
 const getStoredAppearance = (): Appearance => {

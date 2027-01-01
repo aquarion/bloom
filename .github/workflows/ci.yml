@@ -5,7 +5,10 @@ on:
     branches: [dependabot-updates]
   pull_request:
     branches: ["**"]
-    types: [opened, synchronize, reopened, edited]
+    # Not 'edited': it also fires for title and description edits, and even a
+    # run that skips every job reports skipped checks over the real ones.
+    # ci-retarget.yml covers the one edit that matters, a new base branch.
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -22,12 +25,6 @@ env:
 jobs:
   test:
     runs-on: ubuntu-latest
-    # 'edited' also fires for title/body-only edits, not just base-branch
-    # retargets — skip those so an unrelated description tweak doesn't
-    # trigger a full test + build-and-push + deploy-staging run. Everything
-    # else (build-and-push, deploy-staging, deploy-production) needs this
-    # job either directly or transitively, so gating here is sufficient.
-    if: github.event.action != 'edited' || github.event.changes.base != null
     permissions:
       contents: read
 
@@ -102,7 +99,6 @@ jobs:
 
   browser-tests:
     runs-on: ubuntu-latest
-    if: github.event.action != 'edited' || github.event.changes.base != null
     permissions:
       contents: read
 

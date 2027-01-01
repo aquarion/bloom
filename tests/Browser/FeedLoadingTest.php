@@ -140,3 +140,32 @@ test('the loading spinner clears while the opening post is still playing', funct
         [FakeMastodon::status('102', 'Continued', now()->subMinutes(4)->toIso8601String(), ['in_reply_to_id' => '101'])],
     ],
 ]);
+
+test('the feed goes back to the beginning after the last post', function (array $texts, string $afterLast) {
+    $user = User::factory()->withPasskey()->create();
+    $account = SocialAccount::factory()->for($user)->create([
+        'provider' => 'mastodon',
+        'instance_url' => 'https://first.example',
+        'handle' => '@reader@first.example',
+    ]);
+    FakeMastodon::fakeTimelines([[$account, array_map(
+        fn (int $i, string $text) => FakeMastodon::status((string) (200 - $i), $text, now()->subMinutes($i + 1)->toIso8601String()),
+        array_keys($texts),
+        $texts,
+    )]]);
+
+    $this->actingAs($user);
+
+    $page = visit('/feed');
+
+    foreach ($texts as $text) {
+        $page->assertSee($text)->click('[aria-label="Next"]')->wait(1);
+    }
+
+    $page->assertSee($afterLast)
+        ->assertDontSee('No posts')
+        ->assertNoJavaScriptErrors();
+})->with([
+    'several posts' => [['Newest', 'Middle', 'Oldest'], 'Newest'],
+    'only one post' => [['Lonely'], 'Lonely'],
+]);

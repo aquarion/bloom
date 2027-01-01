@@ -17,8 +17,9 @@ export function useFeedPlayback({
     reduceMotion,
 }: {
     feedQueue: FeedQueue;
-    // Whether to keep the last post up once it has played, until another
-    // arrives, instead of moving on to an empty screen.
+    // Whether running out of posts is the normal end of the queue, to be shown
+    // as being up to date. Otherwise the feed loops, and running out only means
+    // that the posts to go back to haven't arrived yet.
     waitsForPosts: boolean;
     reduceMotion: boolean;
 }) {
@@ -40,12 +41,16 @@ export function useFeedPlayback({
                 // In case the first post never got as far as showing.
                 setInitialLoadComplete(true);
             },
-            onEnd: waitsForPosts
-                ? () => {
-                      setFinished(true);
-                      setInitialLoadComplete(true);
-                  }
-                : undefined,
+            // Either way, the last post stays up until another arrives.
+            onEnd: () => {
+                setFinished(true);
+                setInitialLoadComplete(true);
+
+                if (!waitsForPosts) {
+                    // Tells the queue to try going back to the beginning.
+                    advance();
+                }
+            },
             // Posts now always arrive asynchronously (one fetch per account),
             // so there's never a synchronously-available post to seed
             // nextBackground with here — the page falls back to `current` until
@@ -54,10 +59,13 @@ export function useFeedPlayback({
             reduceMotion,
         });
 
-    const canMoveOn = finished ? hasNext : readyForPostId === current?.id;
+    // A feed that loops keeps its timer going at the end, to try again.
+    const canMoveOn = finished
+        ? hasNext || !waitsForPosts
+        : readyForPostId === current?.id;
 
     const { progress } = useAutoAdvance({
-        duration: finished ? ARRIVAL_DELAY_MS : POST_DURATION_MS,
+        duration: finished && hasNext ? ARRIVAL_DELAY_MS : POST_DURATION_MS,
         paused: paused || !canMoveOn,
         onAdvance: handleAdvance,
     });
@@ -100,7 +108,7 @@ export function useFeedPlayback({
         paused,
         togglePause,
         progress: finished ? 0 : progress,
-        caughtUp: finished && !hasNext,
+        caughtUp: waitsForPosts && finished && !hasNext,
         markReady: setReadyForPostId,
         markShown: () => setInitialLoadComplete(true),
         initialLoadComplete,

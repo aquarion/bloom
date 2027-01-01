@@ -76,6 +76,34 @@ describe('QueuePanel', () => {
         expect(screen.getByText('Bob')).toBeInTheDocument();
     });
 
+    it('lists a post once when going back past a loop leaves it in the queue twice', async () => {
+        const user = userEvent.setup();
+        render(
+            <QueuePanel
+                current={makePost({ id: 'p1' })}
+                queue={[
+                    makePost({ id: 'p2', author_name: 'Bob' }),
+                    makePost({ id: 'p1' }),
+                    makePost({ id: 'p2', author_name: 'Bob' }),
+                ]}
+                debugEnabled={false}
+                onSelectPost={vi.fn()}
+            />,
+        );
+
+        await user.click(
+            screen.getByRole('button', { name: 'Show upcoming posts' }),
+        );
+
+        expect(screen.getByText('Up next · 2 posts')).toBeInTheDocument();
+        expect(screen.getAllByText('NOW')).toHaveLength(1);
+        expect(
+            screen
+                .getByText('NOW')
+                .compareDocumentPosition(screen.getByText('Bob')),
+        ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+
     it('marks the current post with NOW', async () => {
         const user = userEvent.setup();
         render(

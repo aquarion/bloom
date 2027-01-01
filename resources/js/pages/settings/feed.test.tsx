@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
@@ -32,6 +32,13 @@ const preferences: FeedPreferences = {
     cw_author_whitelist: [],
     reduce_motion: false,
 };
+
+function motionButton(name: string) {
+    return within(screen.getByRole('group', { name: 'Motion' })).getByRole(
+        'button',
+        { name },
+    );
+}
 
 beforeEach(() => {
     vi.mocked(usePrefersReducedMotion).mockReturnValue(false);
@@ -74,50 +81,70 @@ describe('FeedSettings — cw_label_whitelist error rendering', () => {
     });
 });
 
-describe('FeedSettings — Reduce motion checkbox', () => {
-    it('calls setData with the toggled value when clicked', async () => {
-        setDataMock.mockClear();
-        mockErrors = {};
-        const user = userEvent.setup();
-        render(<FeedSettings preferences={preferences} />);
-
-        await user.click(
-            screen.getByRole('checkbox', { name: /reduce motion/i }),
-        );
-
-        expect(setDataMock).toHaveBeenCalledWith('reduce_motion', true);
-    });
-
+describe('FeedSettings — Motion', () => {
     it.each([
-        { saved: null, device: true, checked: true },
-        { saved: null, device: false, checked: false },
-        { saved: false, device: true, checked: false },
-        { saved: true, device: false, checked: true },
+        { label: 'Low', saved: null, stored: true },
+        { label: 'High', saved: null, stored: false },
+        { label: 'System', saved: true, stored: null },
     ])(
-        'is checked=$checked when saved is $saved and the device setting is $device',
-        ({ saved, device, checked }) => {
+        'stores reduce_motion=$stored when $label is picked',
+        async ({ label, saved, stored }) => {
+            setDataMock.mockClear();
             mockErrors = {};
-            vi.mocked(usePrefersReducedMotion).mockReturnValue(device);
-
+            const user = userEvent.setup();
             render(
                 <FeedSettings
                     preferences={{ ...preferences, reduce_motion: saved }}
                 />,
             );
 
-            const checkbox = screen.getByRole('checkbox', {
-                name: /reduce motion/i,
-            });
+            await user.click(motionButton(label));
 
-            if (checked) {
-                expect(checkbox).toBeChecked();
-            } else {
-                expect(checkbox).not.toBeChecked();
-            }
+            expect(setDataMock).toHaveBeenCalledWith('reduce_motion', stored);
+        },
+    );
+
+    it.each([
+        { saved: true, label: 'Low' },
+        { saved: false, label: 'High' },
+        { saved: null, label: 'System' },
+    ])('selects only $label when saved is $saved', ({ saved, label }) => {
+        mockErrors = {};
+
+        render(
+            <FeedSettings
+                preferences={{ ...preferences, reduce_motion: saved }}
+            />,
+        );
+
+        for (const option of ['Low', 'High', 'System']) {
+            expect(motionButton(option)).toHaveAttribute(
+                'aria-pressed',
+                String(option === label),
+            );
+        }
+    });
+
+    it.each([
+        { device: true, current: 'Low' },
+        { device: false, current: 'High' },
+    ])(
+        'says System is $current when the device setting is $device',
+        ({ device, current }) => {
+            mockErrors = {};
+            vi.mocked(usePrefersReducedMotion).mockReturnValue(device);
+
+            render(
+                <FeedSettings
+                    preferences={{ ...preferences, reduce_motion: null }}
+                />,
+            );
 
             expect(
-                screen.queryAllByText(/follows your device's setting/),
-            ).toHaveLength(saved === null ? 1 : 0);
+                screen.getByText(
+                    `Follows your device's setting, which is ${current} at the moment.`,
+                ),
+            ).toBeInTheDocument();
         },
     );
 });

@@ -25,6 +25,10 @@ Notable changes to the Bloom application, newest first.
 - **Bloom remembers your mode** — it opens in the mode you last used, on any device. Each mode also has its own address, so you can bookmark either one.
 - **Fixed** — when Loop recent ran out of posts, it stopped and told you to connect an account, even if you had one. It now goes back to the newest posts and plays them again, along with anything new, as it used to before 1.13. Keep up still waits on the last post.
 
+### 2027-01-01 — Milestone 1.21.5
+
+- **Motion setting** — the Reduce motion tick box is now a choice of **Low**, **High** or **System**, like the theme. System follows your device, and you can now go back to it after choosing one of the others. Your existing choice carries over: on is now Low, and off is now High.
+
 ## 2026-12-28 — Milestone 1.20 - Reduced Motion support
 
 - **Fixed** — hashtags used as part of a sentence were removed from the post's text, leaving a gap where the word should be. They now stay in the sentence. Hashtags listed at the end of a post are still left out of the text.

@@ -538,21 +538,193 @@ it('fetches more posts from accounts that still have a cursor when the queue dro
     );
 });
 
-it('does not refetch an account once it reports next_cursor: null', async () => {
+it('does not refetch an account once it reports next_cursor: null, while others have more', async () => {
+    vi.mocked(axios.get).mockImplementation(((
+        url: string,
+        config?: GetConfig,
+    ) => {
+        if (url === '/feed/accounts/1') {
+            return Promise.resolve({
+                data: { posts: [makePost('only')], next_cursor: null },
+            });
+        }
+
+        // Account 2's second page never arrives, so it never runs out.
+        return config?.params?.cursor
+            ? new Promise(() => {})
+            : Promise.resolve({
+                  data: { posts: [makePost('other')], next_cursor: 'more' },
+              });
+    }) as never);
+
+    const twoAccounts = [{ id: 1 }, { id: 2 }];
+    const { result } = renderHook(() =>
+        useFeedQueue({ accounts: twoAccounts }),
+    );
+
+    await waitFor(() => expect(result.current.queue).toHaveLength(1));
+    await act(async () => result.current.advance());
+
+    expect(
+        vi
+            .mocked(axios.get)
+            .mock.calls.filter(([url]) => url === '/feed/accounts/1'),
+    ).toHaveLength(1);
+});
+
+// Advances `count` times, letting refills land in between, and returns the ids
+// that were on screen, starting with the current one.
+async function play(
+    result: { current: ReturnType<typeof useFeedQueue> },
+    count: number,
+) {
+    const played = [result.current.current?.id];
+
+    for (let i = 0; i < count; i++) {
+        await act(async () => result.current.advance());
+        played.push(result.current.current?.id);
+    }
+
+    return played;
+}
+
+it('loops back to the newest post after the last one', async () => {
     vi.mocked(axios.get).mockResolvedValue({
         data: {
-            posts: Array.from({ length: 6 }, (_, i) => makePost(String(i))),
+            posts: [makePost('1'), makePost('2'), makePost('3')],
             next_cursor: null,
         },
     });
 
     const { result } = renderHook(() => useFeedQueue({ accounts: oneAccount }));
+    await waitFor(() => expect(result.current.current?.id).toBe('1'));
 
+    expect(await play(result, 7)).toEqual([
+        '1',
+        '2',
+        '3',
+        '1',
+        '2',
+        '3',
+        '1',
+        '2',
+    ]);
+});
+
+it('plays every page again on each loop, including posts still in history', async () => {
+    const ids = Array.from({ length: 24 }, (_, i) => String(i));
+    const pages = [ids.slice(0, 8), ids.slice(8, 16), ids.slice(16)].map(
+        (page) => page.map((id) => makePost(id)),
+    );
+
+    vi.mocked(axios.get).mockImplementation(((
+        _url: string,
+        config?: GetConfig,
+    ) => {
+        const page = Number(config?.params?.cursor ?? 0);
+
+        return Promise.resolve({
+            data: {
+                posts: pages[page],
+                next_cursor: page < 2 ? String(page + 1) : null,
+            },
+        });
+    }) as never);
+
+    const { result } = renderHook(() => useFeedQueue({ accounts: oneAccount }));
     await waitFor(() => expect(result.current.current?.id).toBe('0'));
 
-    const callsBefore = vi.mocked(axios.get).mock.calls.length;
-    await act(async () => result.current.advance());
-    expect(vi.mocked(axios.get).mock.calls.length).toBe(callsBefore);
+    expect(await play(result, 71)).toEqual([...ids, ...ids, ...ids]);
+});
+
+it('picks up new posts when it loops', async () => {
+    const oldPosts = [
+        makePost('1', '2026-06-01T12:00:00Z'),
+        makePost('2', '2026-06-01T11:00:00Z'),
+    ];
+    vi.mocked(axios.get).mockResolvedValueOnce({
+        data: { posts: oldPosts, next_cursor: null },
+    });
+
+    const { result } = renderHook(() => useFeedQueue({ accounts: oneAccount }));
+    await waitFor(() => expect(result.current.current?.id).toBe('1'));
+
+    vi.mocked(axios.get).mockResolvedValue({
+        data: {
+            posts: [makePost('new', '2026-06-01T13:00:00Z'), ...oldPosts],
+            next_cursor: null,
+        },
+    });
+
+    expect(await play(result, 3)).toEqual(['1', '2', 'new', '1']);
+});
+
+it('keeps a lone post up, checking for others once each time it has played', async () => {
+    vi.mocked(axios.get).mockResolvedValue({
+        data: { posts: [makePost('1')], next_cursor: null },
+    });
+
+    const { result } = renderHook(() => useFeedQueue({ accounts: oneAccount }));
+    await waitFor(() => expect(result.current.current?.id).toBe('1'));
+    expect(axios.get).toHaveBeenCalledTimes(1);
+
+    expect(await play(result, 2)).toEqual(['1', '1', '1']);
+    expect(axios.get).toHaveBeenCalledTimes(3);
+});
+
+it('gives an account that kept failing one more try on each loop', async () => {
+    vi.useFakeTimers();
+
+    try {
+        vi.mocked(axios.isAxiosError).mockReturnValue(false);
+        let isDown = true;
+        const healthy = makePost('healthy');
+        const recovered = makePost('recovered');
+        vi.mocked(axios.get).mockImplementation((url) => {
+            if (url === '/feed/accounts/1') {
+                return Promise.resolve({
+                    data: { posts: [healthy], next_cursor: null },
+                });
+            }
+
+            return isDown
+                ? Promise.reject(new Error('still down'))
+                : Promise.resolve({
+                      data: { posts: [recovered], next_cursor: null },
+                  });
+        });
+        const triesOfSecond = () =>
+            vi
+                .mocked(axios.get)
+                .mock.calls.filter(([url]) => url === '/feed/accounts/2')
+                .length;
+
+        // In steps, because effects only run as each act() ends.
+        const settle = async () => {
+            for (let i = 0; i < 12; i++) {
+                await act(() => vi.advanceTimersByTimeAsync(1000));
+            }
+        };
+
+        const twoAccounts = [{ id: 1 }, { id: 2 }];
+        const { result } = renderHook(() =>
+            useFeedQueue({ accounts: twoAccounts }),
+        );
+        await settle();
+        expect(triesOfSecond()).toBe(3);
+
+        act(() => result.current.advance());
+        await settle();
+        expect(triesOfSecond()).toBe(4);
+
+        isDown = false;
+        act(() => result.current.advance());
+        await settle();
+        expect(result.current.queue.map((p) => p.id)).toEqual(['recovered']);
+        expect(result.current.failedAccounts).toBe(0);
+    } finally {
+        vi.useRealTimers();
+    }
 });
 
 it('deduplicates posts already in the queue and the current post when a refill batch arrives', async () => {
@@ -615,24 +787,18 @@ it('appends incoming posts after existing queue to avoid skipping buffered posts
     expect(result.current.queue.map((p) => p.id)).toEqual(['old', 'new']);
 });
 
-it('advancing past the end of the queue sets current to null, and further advance is a no-op', async () => {
-    vi.mocked(axios.get).mockResolvedValue({
+it('keeps the last post up when nothing more can be fetched', async () => {
+    vi.mocked(axios.isAxiosError).mockReturnValue(false);
+    vi.mocked(axios.get).mockResolvedValueOnce({
         data: { posts: [makePost('1'), makePost('2')], next_cursor: null },
     });
+    vi.mocked(axios.get).mockRejectedValue(new Error('offline'));
 
     const { result } = renderHook(() => useFeedQueue({ accounts: oneAccount }));
 
     await waitFor(() => expect(result.current.current?.id).toBe('1'));
 
-    act(() => result.current.advance());
-    expect(result.current.current?.id).toBe('2');
-
-    act(() => result.current.advance());
-    expect(result.current.current).toBeNull();
-    expect(result.current.queue).toHaveLength(0);
-
-    act(() => result.current.advance());
-    expect(result.current.current).toBeNull();
+    expect(await play(result, 3)).toEqual(['1', '2', '2', '2']);
     expect(result.current.canGoBack).toBe(true);
 });
 

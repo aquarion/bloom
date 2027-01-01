@@ -8,6 +8,7 @@ use App\Services\Feed\PostNormalizer;
 use App\Services\Mastodon\MastodonFeedService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
+use Tests\Support\FakeMastodon;
 use Tests\TestCase;
 
 uses(TestCase::class, RefreshDatabase::class);
@@ -1464,4 +1465,54 @@ it('sets auth_failed_at when public mastodon requires auth but no home account e
     expect($result['posts'])->toBeEmpty();
     $publicAccount->refresh();
     expect($publicAccount->auth_failed_at)->not->toBeNull();
+});
+
+it('stops paging a home timeline once a whole page is too old', function (array $daysOld, ?string $nextCursor) {
+    $user = User::factory()->create(['feed_preferences' => ['max_age_days' => 7]]);
+    $account = SocialAccount::factory()->for($user)->create([
+        'provider' => 'mastodon',
+        'instance_url' => 'https://first.example',
+        'handle' => '@reader@first.example',
+    ]);
+    $statuses = array_map(
+        fn (int $days) => FakeMastodon::status((string) (100 - $days), "{$days} days old", now()->subDays($days)->toIso8601String()),
+        $daysOld,
+    );
+
+    $mastodon = Mockery::mock(MastodonFeedService::class);
+    $mastodon->shouldReceive('getHomeTimeline')->andReturn($statuses);
+    $aggregator = new FeedAggregator($mastodon, Mockery::mock(BlueskyFeedService::class), app(PostNormalizer::class));
+
+    expect($aggregator->fetchAccount($user, $account)['next_cursor'])->toBe($nextCursor);
+})->with([
+    'every post too old' => [[8, 9], null],
+    'some posts recent' => [[6, 9], '91'],
+]);
+
+it('keeps paging a custom feed past a page of old posts, as it may not be in date order', function () {
+    $user = User::factory()->create(['feed_preferences' => ['max_age_days' => 7]]);
+    SocialAccount::factory()->for($user)->create(['provider' => 'bluesky', 'feed_type' => 'home']);
+    $account = SocialAccount::factory()->for($user)->create([
+        'provider' => 'bluesky',
+        'feed_type' => 'bluesky_feed',
+        'feed_settings' => ['feed_uri' => 'at://did:plc:abc/app.bsky.feed.generator/cats'],
+    ]);
+
+    $bluesky = Mockery::mock(BlueskyFeedService::class);
+    $bluesky->shouldReceive('getFeed')->andReturn([
+        'posts' => [[
+            'post' => [
+                'uri' => 'at://did:plc:abc/app.bsky.feed.post/1',
+                'cid' => 'cid1',
+                'author' => ['did' => 'did:plc:abc', 'handle' => 'cat.example', 'displayName' => 'Cat'],
+                'record' => ['text' => 'An old favourite', 'createdAt' => now()->subDays(30)->toIso8601String()],
+                'indexedAt' => now()->subDays(30)->toIso8601String(),
+            ],
+        ]],
+        'cursor' => 'page2',
+    ]);
+    $aggregator = new FeedAggregator(Mockery::mock(MastodonFeedService::class), $bluesky, app(PostNormalizer::class));
+
+    expect($aggregator->fetchAccount($user->fresh(), $account))
+        ->toMatchArray(['posts' => [], 'next_cursor' => 'page2']);
 });

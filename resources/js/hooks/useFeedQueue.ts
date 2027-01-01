@@ -49,8 +49,17 @@ type State = {
     // from failureCounts reaching the retry cap — this just reflects "last
     // attempt didn't work", for UI display.
     failed: Record<number, boolean>;
+    // How many times the feed has gone back to the beginning.
+    loop: number;
+    // Everything in the path when it last did. These can play again, so once
+    // they're in history they no longer count as duplicates.
+    previousLoop: Set<Post>;
+    // Allows one return to the beginning per post played. Otherwise a feed
+    // with too few posts to fill the queue would refetch them endlessly.
+    canLoop: boolean;
 };
 type Action =
+    | { type: 'loop' }
     | { type: 'advance' }
     | { type: 'go_back' }
     | { type: 'skip_to'; postId: string }
@@ -96,8 +105,34 @@ function mergeSortedByDate(existing: Post[], incoming: Post[]): Post[] {
 
 function reducer(state: State, action: Action): State {
     switch (action.type) {
-        case 'advance':
-            return advancePlayback(state);
+        case 'advance': {
+            const isLastPost = state.position >= state.path.length - 1;
+
+            // The last post stays up until there's another to move on to.
+            return {
+                ...(isLastPost ? state : advancePlayback(state)),
+                canLoop: state.path.length > 0,
+            };
+        }
+
+        // Starts every account again from its newest page.
+        case 'loop':
+            return {
+                ...state,
+                cursors: Object.fromEntries(
+                    Object.keys(state.cursors).map((id) => [id, '']),
+                ),
+                // One that had been given up on gets a single try per loop.
+                failureCounts: Object.fromEntries(
+                    Object.entries(state.failureCounts).map(([id, count]) => [
+                        id,
+                        Math.min(count, MAX_ACCOUNT_RETRIES - 1),
+                    ]),
+                ),
+                loop: state.loop + 1,
+                previousLoop: new Set(state.path),
+                canLoop: false,
+            };
 
         case 'go_back':
             return goBackPlayback(state);
@@ -110,7 +145,7 @@ function reducer(state: State, action: Action): State {
             const queuePosts = state.path.slice(state.position + 1);
             const historyPart = state.path.slice(0, state.position);
 
-            // Dedup against the whole path (history + current + queue), not
+            // Dedup against this loop's path (history + current + queue), not
             // just this batch — accounts resolve one at a time now, so a
             // duplicate can arrive in a later dispatch than the post it
             // duplicates. Uncapped here: bufferSize is enforced on the
@@ -119,7 +154,11 @@ function reducer(state: State, action: Action): State {
             // would make the cap inert if applied per-dispatch.
             const incoming = dedupeAgainstHistory(
                 action.posts,
-                state.path,
+                state.path.filter(
+                    (post, index) =>
+                        index >= state.position ||
+                        !state.previousLoop.has(post),
+                ),
                 Number.POSITIVE_INFINITY,
             );
             const merged = (
@@ -202,6 +241,9 @@ export function useFeedQueue({
         cursors: {},
         failureCounts: {},
         failed: {},
+        loop: 0,
+        previousLoop: new Set<Post>(),
+        canLoop: false,
     });
 
     const current = state.path[state.position] ?? null;
@@ -213,19 +255,23 @@ export function useFeedQueue({
     const [loadedAccounts, setLoadedAccounts] = useState(0);
     const totalAccounts = accounts.length;
 
-    // The last page attempt made for each account, as cursor plus failure
-    // count. Every outcome changes one or the other, so comparing against it
+    // The last page attempt made for each account, as loop, failure count and
+    // cursor. Every outcome changes one of them, so comparing against it
     // stops a refill repeating an attempt that's in flight or already done.
     const attemptsRef = useRef<Record<number, string>>({});
 
     // Each account refills independently and is queued as it resolves, so one
     // that's slow, or pausing before a retry, doesn't hold up the others.
     const fetchMore = useCallback(
-        (cursors: AccountCursors, failureCounts: Record<number, number>) => {
+        (
+            cursors: AccountCursors,
+            failureCounts: Record<number, number>,
+            loop: number,
+        ) => {
             for (const [id, cursor] of Object.entries(cursors)) {
                 const accountId = Number(id);
                 const failures = failureCounts[accountId] ?? 0;
-                const attempt = `${failures}:${cursor}`;
+                const attempt = `${loop}:${failures}:${cursor}`;
 
                 if (
                     cursor === null ||
@@ -303,10 +349,28 @@ export function useFeedQueue({
     }, [accounts]);
 
     useEffect(() => {
-        if (queue.length <= REFILL_THRESHOLD) {
-            fetchMore(state.cursors, state.failureCounts);
+        if (queue.length > REFILL_THRESHOLD) {
+            return;
         }
-    }, [queue.length, state.cursors, state.failureCounts, fetchMore]);
+
+        const hasPlayedEverything = accounts.every(
+            ({ id }) => state.cursors[id] === null,
+        );
+
+        if (hasPlayedEverything && state.canLoop) {
+            dispatch({ type: 'loop' });
+        } else {
+            fetchMore(state.cursors, state.failureCounts, state.loop);
+        }
+    }, [
+        accounts,
+        queue.length,
+        state.cursors,
+        state.failureCounts,
+        state.loop,
+        state.canLoop,
+        fetchMore,
+    ]);
 
     const advance = useCallback(() => {
         dispatch({ type: 'advance' });
@@ -338,7 +402,7 @@ export function useFeedQueue({
     };
 }
 
-// `current` is spelled out because it's null once everything has played, which
+// `current` is spelled out because it's null until the first post arrives, which
 // TypeScript can't tell from indexing the path.
 export type FeedQueue = Omit<ReturnType<typeof useFeedQueue>, 'current'> & {
     current: Post | null;

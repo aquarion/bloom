@@ -1,5 +1,7 @@
 <?php
 
+use Illuminate\Support\Str;
+
 it('renders a document by slug', function () {
     $slug = 'test-'.str_replace('.', '', uniqid());
     $path = resource_path("docs/{$slug}.md");
@@ -101,5 +103,15 @@ it('states the configured inactivity periods in the privacy policy', function ()
         ->assertInertia(fn ($page) => $page
             ->where('content', fn ($content) => str_contains($content, "use Bloom for {$archiveDays} days")
                 && str_contains($content, "warning after {$warningDays} days"))
+        );
+});
+
+it('lists feed preferences in the data the privacy policy says we collect', function () {
+    $this->withoutVite()->get('/docs/privacy')
+        ->assertInertia(fn ($page) => $page
+            ->where('content', fn ($content) => str_contains(
+                Str::between($content, 'Data we collect', 'Legal basis for processing'),
+                '<strong>Feed preferences</strong>',
+            ))
         );
 });

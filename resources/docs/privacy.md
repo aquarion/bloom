@@ -1,6 +1,6 @@
 ---
 title: Privacy Policy
-last_updated: "2026-12-24"
+last_updated: "2027-01-01"
 ---
 
 Bloom is operated by **[Istic Networks Ltd.](https://istic.co)**, registered in England and Wales. Contact: [hello@istic.net](mailto:hello@istic.net) · [istic.co](https://istic.co).
@@ -14,6 +14,7 @@ When you create an account, we collect:
 - **Session data** — IP address, browser user agent, and activity timestamps to maintain your login session.
 - **Account activity** — when you last used Bloom, recorded when you sign in or add a passkey and at most once an hour while you use Bloom, and whether we have sent you an inactivity warning, so we can archive accounts that are no longer used.
 - **Social account credentials** — your Mastodon handle and instance URL, or your Bluesky handle, permanent account ID (DID) and server address, and the access tokens used to fetch your home feed. If you connect Bluesky with an app password, we send it to your server once and don't keep it. If you connect by approving Bloom on your server, we also store a private key that Bloom uses to sign its requests. The tokens and key are encrypted.
+- **Feed preferences** — the choices you make about your feed, in settings or while using it. These include words you mute, how old posts can be, how many posts to fetch from each connected account, how to treat content warnings and sensitive media, whether to reduce motion, and your always-shown authors. Those are the handles of people whose whole account carries a content warning that you have revealed, so that their posts skip it from then on.
 
 We also collect:
 
@@ -27,6 +28,7 @@ We also collect:
 | Passkey credentials | Authentication | Contract (UK GDPR Art. 6(1)(b)) |
 | Session data | Maintaining your login session | Contract (UK GDPR Art. 6(1)(b)) |
 | Social credentials and tokens | Fetching your social feed | Contract (UK GDPR Art. 6(1)(b)) |
+| Feed preferences | Showing your feed the way you set it up | Contract (UK GDPR Art. 6(1)(b)) |
 | Account activity | Warning about and archiving inactive accounts | Legitimate interests (UK GDPR Art. 6(1)(f)) |
 | Archived account data (see section 5) | Letting you restore or delete an archived account | Legitimate interests (UK GDPR Art. 6(1)(f)) |
 | Analytics | Product improvement | Legitimate interests (UK GDPR Art. 6(1)(f)) |
@@ -47,6 +49,7 @@ We use your data only to operate Bloom. We do not sell your data, share it with 
 ## 5. Data retention
 
 - Account data (name, email, passkeys) is held until you delete your account, or until it is archived for inactivity. See "Inactive accounts" below for what we keep then.
+- Feed preferences are held until you change them, delete your account, or your account is archived. Those set for one connected account are also deleted when you disconnect it.
 - Session data is cleared on logout or after two weeks of inactivity.
 - Access tokens and keys for your social accounts, and Bluesky account IDs, are deleted when you disconnect an account, delete your Bloom account, or your account is archived. When you disconnect a Bluesky account that you connected by approving Bloom, we also ask your server to end the sign-in. Handles and instance URLs are deleted when you disconnect an account or delete your Bloom account, but are kept if your account is archived.
 - Analytics data is retained for 13 months, then automatically deleted.

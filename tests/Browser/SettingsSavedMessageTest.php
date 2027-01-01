@@ -12,9 +12,9 @@ test('saving Bloom Settings says so, where it can be seen', function () {
         ->assertSee('Bloom Settings saved.');
 
     // Save is at the bottom of a long page, and the message is at the top.
-    $top = $page->script('[...document.querySelectorAll("p")].find((p) => p.textContent.trim() === "Bloom Settings saved.").getBoundingClientRect().top');
+    $isOnScreen = $page->script('(() => { const box = [...document.querySelectorAll("p")].find((p) => p.textContent.trim() === "Bloom Settings saved.").getBoundingClientRect(); return box.top >= 0 && box.bottom <= window.innerHeight; })()');
 
-    expect($top)->toBeGreaterThanOrEqual(0);
+    expect($isOnScreen)->toBeTrue();
 
     $page->assertNoJavaScriptErrors();
 });

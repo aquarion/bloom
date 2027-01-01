@@ -92,6 +92,10 @@ const STATUS_MESSAGES: Record<
         tone: 'warning',
         text: 'That Bluesky feed is already added.',
     },
+    'account-feed-settings-updated': {
+        tone: 'success',
+        text: 'Feed settings saved for that account.',
+    },
 };
 
 export default function Connections({

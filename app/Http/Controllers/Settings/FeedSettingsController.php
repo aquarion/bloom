@@ -20,6 +20,7 @@ class FeedSettingsController extends Controller
     {
         return Inertia::render('settings/feed', [
             'preferences' => $request->user()->getPreferences(),
+            'status' => $request->session()->get('status'),
         ]);
     }
 

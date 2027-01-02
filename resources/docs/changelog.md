@@ -32,6 +32,10 @@ Notable changes to the Bloom application, newest first. Any versions not listed 
 - **Motion setting** — the Reduce motion tick box is now a choice of **Low**, **High** or **System**, like the theme. System follows your device, and you can now go back to it after choosing one of the others. Your existing choice carries over: on is now Low, and off is now High.
 - **Fixed** — pressing Save on Bloom Settings, or on one account's feed settings in Accounts, saved your changes without saying so. Both pages now tell you.
 
+### 2027-01-01 — Milestone 1.21.6
+
+- **@ for accounts that aren't on Bluesky** — the butterfly is now only for accounts on Bluesky's own servers. Accounts on other atproto servers, such as Blacksky's, have an @ instead, and Connected accounts shows which server they're on. Accounts on Bluesky's servers that use their own domain keep the butterfly.
+
 ## 2026-12-28 — Milestone 1.20 - Reduced Motion support
 
 - **Fixed** — hashtags used as part of a sentence were removed from the post's text, leaving a gap where the word should be. They now stay in the sentence. Hashtags listed at the end of a post are still left out of the text.

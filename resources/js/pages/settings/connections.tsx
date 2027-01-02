@@ -4,6 +4,7 @@ import Heading from '@/components/heading';
 import InstanceCombobox from '@/components/InstanceCombobox';
 import InputError from '@/components/input-error';
 import {
+    AtprotoAccountLabel,
     BlueskyAddForm,
     BlueskyConvertButton,
     BlueskyReauthForm,
@@ -58,31 +59,31 @@ const STATUS_MESSAGES: Record<
     },
     'bluesky-connected': {
         tone: 'success',
-        text: 'Bluesky account connected.',
+        text: 'Account connected.',
     },
     'bluesky-reconnected': {
         tone: 'success',
-        text: 'Bluesky account reconnected.',
+        text: 'Account reconnected.',
     },
     'bluesky-converted': {
         tone: 'success',
-        text: 'Bluesky account converted to OAuth. You can now delete its app password in Bluesky.',
+        text: 'Account converted to OAuth. You can now delete its app password.',
     },
     'bluesky-disconnected': {
         tone: 'success',
-        text: 'Bluesky account disconnected.',
+        text: 'Account disconnected.',
     },
     'bluesky-already-connected': {
         tone: 'warning',
-        text: 'That Bluesky account is already connected.',
+        text: 'That account is already connected.',
     },
     'bluesky-cancelled': {
         tone: 'warning',
-        text: 'Bluesky sign-in cancelled. Nothing was changed.',
+        text: 'Sign-in cancelled. Nothing was changed.',
     },
     'bluesky-sign-in-failed': {
         tone: 'warning',
-        text: "Couldn't finish signing in to Bluesky. Please try again.",
+        text: "Couldn't finish signing in. Please try again.",
     },
     'bluesky-feed-added': {
         tone: 'success',
@@ -222,7 +223,7 @@ export default function Connections({
 
     const blueskyConfig: ProviderSectionConfig<BlueskyConnection> = {
         icon: <SiBluesky className="size-4" />,
-        label: 'Bluesky',
+        label: 'Bluesky and atproto',
         primary: {
             heading: 'Connected accounts',
             connections: blueskyHome,
@@ -233,7 +234,7 @@ export default function Connections({
                 />
             ),
             showFeedSettings: true,
-            renderLabel: (c) => <strong>{c.handle}</strong>,
+            renderLabel: (c) => <AtprotoAccountLabel connection={c} />,
             renderActions: (c) =>
                 blueskyOAuthAvailable &&
                 !c.uses_oauth && <BlueskyConvertButton connection={c} />,
@@ -292,7 +293,7 @@ export default function Connections({
                 <Heading
                     variant="small"
                     title="Connected accounts"
-                    description="Connect your Mastodon and Bluesky accounts to populate your feed."
+                    description="Connect your Mastodon, Bluesky and other atproto accounts to populate your feed."
                 />
 
                 {statusMessage && (

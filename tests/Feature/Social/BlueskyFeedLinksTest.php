@@ -160,7 +160,7 @@ it('says when a feed search fails because the server is down', function () {
 
     $this->actingAs($this->user)->getJson(route('connections.bluesky-feeds.search', ['q' => 'cats']))
         ->assertServiceUnavailable()
-        ->assertJson(['error' => "Your Bluesky server couldn't run that search. Try again in a few minutes."]);
+        ->assertJson(['error' => "Your account's server couldn't run that search. Try again in a few minutes."]);
 });
 
 it('says when a feed search fails because the sign-in has ended', function () {
@@ -169,5 +169,5 @@ it('says when a feed search fails because the sign-in has ended', function () {
 
     $this->actingAs($this->user)->getJson(route('connections.bluesky-feeds.search', ['q' => 'cats']))
         ->assertServiceUnavailable()
-        ->assertJson(['error' => 'Your Bluesky sign-in has ended. Reconnect it in Connected accounts to search for feeds.']);
+        ->assertJson(['error' => "Your account's sign-in has ended. Reconnect it in Connected accounts to search for feeds."]);
 });

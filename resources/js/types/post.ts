@@ -87,6 +87,8 @@ export interface Post extends CwFields {
     source: Provider;
     source_handle: string | null;
     source_instance: string | null;
+    /** Whether the account this came from is on Bluesky's own servers. Only set on atproto 'home' posts. */
+    hosted_by_bluesky?: boolean;
     /** Absent on older cached payloads; treat as 'home' when missing. */
     feed_type?: 'home' | 'public_mastodon' | 'bluesky_feed';
     /** Display name for a public feed (instance host, or feed name) — null on 'home' posts. */

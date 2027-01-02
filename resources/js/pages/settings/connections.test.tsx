@@ -188,7 +188,7 @@ describe('Connections', () => {
         render(<Connections connections={[]} />);
 
         expect(screen.getByText('Mastodon')).toBeInTheDocument();
-        expect(screen.getByText('Bluesky')).toBeInTheDocument();
+        expect(screen.getByText('Bluesky and atproto')).toBeInTheDocument();
     });
 
     it('renders a connected account with a disconnect button', () => {
@@ -208,6 +208,40 @@ describe('Connections', () => {
         expect(screen.getByText('Reconnect')).toBeInTheDocument();
         expect(screen.getByText(/credentials expired/)).toBeInTheDocument();
     });
+
+    it.each([null, '2024-01-01'])(
+        'shows an @ and the server for accounts that are not on Bluesky (auth_failed_at: %s)',
+        (auth_failed_at) => {
+            render(
+                <Connections
+                    connections={[
+                        makeBlueskyConnection({
+                            id: 1,
+                            handle: '@alice.example',
+                            instance_url: 'https://bsky.social',
+                            hosted_by_bluesky: true,
+                            auth_failed_at,
+                        }),
+                        makeBlueskyConnection({
+                            id: 2,
+                            handle: '@bob.example',
+                            instance_url: 'https://blacksky.app',
+                            hosted_by_bluesky: false,
+                            auth_failed_at,
+                        }),
+                    ]}
+                />,
+            );
+
+            const hosted = within(screen.getByTestId('account-1'));
+            expect(hosted.getByText('@alice.example')).toBeInTheDocument();
+            expect(hosted.queryByText('(bsky.social)')).not.toBeInTheDocument();
+
+            const other = within(screen.getByTestId('account-2'));
+            expect(other.getByText('bob.example')).toBeInTheDocument();
+            expect(other.getByText('(blacksky.app)')).toBeInTheDocument();
+        },
+    );
 
     it('renders a secondary-list row with a remove button', () => {
         const connection = makeConnection({
@@ -245,9 +279,7 @@ describe('Connections', () => {
     it('renders a bluesky-specific status message', () => {
         render(<Connections connections={[]} status="bluesky-connected" />);
 
-        expect(
-            screen.getByText('Bluesky account connected.'),
-        ).toBeInTheDocument();
+        expect(screen.getByText('Account connected.')).toBeInTheDocument();
     });
 
     it('renders the bluesky reauth form with an app-password field instead of the mastodon reconnect button', () => {
@@ -304,7 +336,7 @@ describe('Connections', () => {
 
         expect(screen.getByLabelText('Handle')).toBeInTheDocument();
         expect(screen.getByLabelText('App Password')).toBeInTheDocument();
-        expect(screen.getByText('Connect Bluesky')).toBeInTheDocument();
+        expect(screen.getByText('Connect account')).toBeInTheDocument();
         expect(
             screen.queryByText('Add algorithmic feed'),
         ).not.toBeInTheDocument();
@@ -460,7 +492,7 @@ describe('Connections', () => {
             expect(
                 screen.queryByLabelText('App Password'),
             ).not.toBeInTheDocument();
-            expect(formFor('Connect Bluesky')).toHaveAttribute(
+            expect(formFor('Connect account')).toHaveAttribute(
                 'action',
                 '/auth/bluesky/oauth',
             );
@@ -471,12 +503,14 @@ describe('Connections', () => {
             expect(
                 screen.getByText(/app password isn't saved by Bloom/),
             ).toBeInTheDocument();
-            expect(formFor('Connect Bluesky')).toHaveAttribute(
+            expect(formFor('Connect account')).toHaveAttribute(
                 'action',
                 '/auth/bluesky',
             );
 
-            await user.click(screen.getByText('Sign in with Bluesky instead'));
+            await user.click(
+                screen.getByText("Sign in on your account's server instead"),
+            );
 
             expect(
                 screen.queryByLabelText('App Password'),
@@ -547,7 +581,7 @@ describe('Connections', () => {
         expect(screen.getByLabelText('App Password')).toBeInTheDocument();
         expect(screen.queryByText('Convert to OAuth')).not.toBeInTheDocument();
         expect(
-            screen.queryByText('Sign in with Bluesky instead'),
+            screen.queryByText("Sign in on your account's server instead"),
         ).not.toBeInTheDocument();
     });
 
@@ -564,7 +598,7 @@ describe('Connections', () => {
         );
 
         expect(
-            screen.getByText(/Bluesky sign-in isn't set up/),
+            screen.getByText(/Signing in this way isn't set up/),
         ).toBeInTheDocument();
         expect(screen.queryByText('Reconnect')).not.toBeInTheDocument();
     });

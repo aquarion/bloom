@@ -32,7 +32,11 @@ class ConnectionsController extends Controller
             ->orderBy('id')
             ->get()
             ->map(function (SocialAccount $account) use ($homeAccounts) {
-                $attributes = [...$account->makeHidden('did')->toArray(), 'uses_oauth' => $account->usesBlueskyOAuth()];
+                $attributes = [
+                    ...$account->makeHidden('did')->toArray(),
+                    'uses_oauth' => $account->usesBlueskyOAuth(),
+                    'hosted_by_bluesky' => $account->isHostedByBluesky(),
+                ];
 
                 $reader = $account->feed_type === 'bluesky_feed' ? $account->feedReader($homeAccounts) : null;
 

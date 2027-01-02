@@ -81,6 +81,31 @@ describe('SourceBadge', () => {
         expect(screen.getByText('Bluesky — Whats Hot')).toBeInTheDocument();
     });
 
+    it.each([
+        [true, '@alice.example', 1],
+        [undefined, '@alice.example', 1],
+        [false, 'alice.example', 0],
+    ])(
+        'shows the butterfly only for accounts hosted by Bluesky (%s)',
+        (hosted_by_bluesky, label, butterflies) => {
+            const { container } = render(
+                <SourceBadge
+                    post={makePost({
+                        source: 'bluesky',
+                        source_handle: '@alice.example',
+                        feed_type: 'home',
+                        hosted_by_bluesky,
+                    })}
+                />,
+            );
+
+            expect(screen.getByText(label)).toBeInTheDocument();
+            expect(
+                container.querySelectorAll('svg:not(.lucide-at-sign)'),
+            ).toHaveLength(butterflies);
+        },
+    );
+
     it('falls back to just the provider name when a public feed has no feed_name', () => {
         render(
             <SourceBadge

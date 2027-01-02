@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Concerns\HasJsonPreferences;
 use App\Enums\ProviderType;
+use App\Services\Bluesky\ServerCheck;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -90,6 +91,21 @@ class SocialAccount extends Model
     public function usesBlueskyOAuth(): bool
     {
         return $this->provider === ProviderType::Bluesky && $this->did !== null;
+    }
+
+    /**
+     * Whether a Bluesky account is kept on Bluesky's own servers, rather than on another atproto
+     * server such as Blacksky's. The handle can't tell, because people can use their own domain.
+     */
+    public function isHostedByBluesky(): bool
+    {
+        if ($this->provider !== ProviderType::Bluesky) {
+            return false;
+        }
+
+        $host = strtolower((string) parse_url($this->instance_url ?? ServerCheck::DEFAULT_SERVER, PHP_URL_HOST));
+
+        return $host === 'bsky.social' || str_ends_with($host, '.bsky.network');
     }
 
     /**

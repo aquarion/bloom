@@ -4,7 +4,7 @@ import {
     FolderGit2,
     ListOrdered,
     LogOut,
-    Rss,
+    Repeat,
     ShieldCheck,
     SlidersHorizontal,
     User,
@@ -13,6 +13,7 @@ import {
 import AppLogo from '@/components/app-logo';
 import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
+import { SidebarCredit } from '@/components/sidebar-credit';
 import {
     SidebarContent,
     SidebarFooter,
@@ -25,8 +26,7 @@ import { UserInfo } from '@/components/user-info';
 import { cleanupMobileNavigation } from '@/hooks/use-mobile-navigation';
 import { feed, logout } from '@/routes';
 import { edit as connectionsEdit } from '@/routes/connections';
-import { show as docsShow } from '@/routes/docs';
-import { sequential } from '@/routes/feed';
+import { keepUp, loop } from '@/routes/feed';
 import { edit as feedSettingsEdit } from '@/routes/feed/settings';
 import { edit as profileEdit } from '@/routes/profile';
 import { edit as securityEdit } from '@/routes/security';
@@ -45,25 +45,25 @@ const footerNavItems: NavItem[] = [
     },
 ];
 
-const platformNavItems: NavItem[] = [
+const feedNavItems: NavItem[] = [
     {
-        title: 'Feed',
-        href: feed(),
-        icon: Rss,
+        title: 'Loop recent',
+        href: loop(),
+        icon: Repeat,
     },
     {
-        title: 'Sequential',
-        href: sequential(),
+        title: 'Keep up',
+        href: keepUp(),
         icon: ListOrdered,
     },
+];
+
+const configurationNavItems: NavItem[] = [
     {
         title: 'Accounts',
         href: connectionsEdit(),
         icon: Users,
     },
-];
-
-const settingsNavItems: NavItem[] = [
     {
         title: 'Profile',
         href: profileEdit(),
@@ -75,7 +75,7 @@ const settingsNavItems: NavItem[] = [
         icon: ShieldCheck,
     },
     {
-        title: 'Feed Settings',
+        title: 'Bloom Settings',
         href: feedSettingsEdit(),
         icon: SlidersHorizontal,
     },
@@ -87,7 +87,7 @@ const handleLogout = () => {
 };
 
 export function AppSidebarContents() {
-    const { auth, appVersion } = usePage().props;
+    const { auth } = usePage().props;
 
     return (
         <>
@@ -95,7 +95,8 @@ export function AppSidebarContents() {
                 <SidebarMenu>
                     <SidebarMenuItem>
                         <SidebarMenuButton size="lg" asChild>
-                            <Link href={feed()} prefetch>
+                            {/* Not prefetched: where this leads changes with the mode. */}
+                            <Link href={feed()}>
                                 <AppLogo />
                             </Link>
                         </SidebarMenuButton>
@@ -109,45 +110,12 @@ export function AppSidebarContents() {
             </SidebarHeader>
 
             <SidebarContent>
-                <NavMain items={platformNavItems} />
-                <NavMain items={settingsNavItems} label="Settings" />
+                <NavMain items={feedNavItems} label="Bloom" />
+                <NavMain items={configurationNavItems} label="Configuration" />
             </SidebarContent>
 
             <SidebarFooter>
                 <NavFooter items={footerNavItems} className="mt-auto" />
-                {appVersion && (
-                    <div className="px-3 pb-1 text-xs text-neutral-500 group-data-[collapsible=icon]:hidden dark:text-neutral-400">
-                        {appVersion.url ? (
-                            <a
-                                href={appVersion.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="hover:underline"
-                            >
-                                {appVersion.label}
-                            </a>
-                        ) : (
-                            <Link
-                                href={docsShow('changelog')}
-                                className="hover:underline"
-                            >
-                                {appVersion.label}
-                            </Link>
-                        )}
-                    </div>
-                )}
-                <SidebarMenu className="group-data-[collapsible=icon]:hidden">
-                    <SidebarMenuItem>
-                        <SidebarMenuButton asChild size="sm">
-                            <Link
-                                href={docsShow('privacy')}
-                                className="text-xs text-neutral-500 dark:text-neutral-400"
-                            >
-                                <span>Terms and Conditions</span>
-                            </Link>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
-                </SidebarMenu>
                 <SidebarMenu>
                     <SidebarMenuItem>
                         <SidebarMenuButton asChild>
@@ -164,6 +132,7 @@ export function AppSidebarContents() {
                         </SidebarMenuButton>
                     </SidebarMenuItem>
                 </SidebarMenu>
+                <SidebarCredit />
             </SidebarFooter>
         </>
     );

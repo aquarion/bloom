@@ -210,7 +210,7 @@ export function PostContent({
                         href={FeedSettingsController.edit()}
                         className="underline"
                     >
-                        Settings
+                        Bloom Settings
                     </Link>
                 </HelpBubble>
             </div>

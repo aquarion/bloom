@@ -1,0 +1,24 @@
+name: CI (base branch changed)
+
+# Re-runs CI when a pull request moves to a different base branch. GitHub
+# reports that as 'edited', the same event as a title or description edit, so
+# it lives apart from ci.yml: skipping an unrelated edit here leaves one
+# skipped check with its own name, instead of skipped copies of test and
+# deploy-staging that hide the real results.
+on:
+  pull_request:
+    types: [edited]
+
+permissions: {}
+
+jobs:
+  retarget:
+    if: github.event.changes.base != null
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+      packages: write
+    with:
+      # No release tag: this is a staging build, never a production one.
+      tag: ""
+    secrets: inherit # pragma: allowlist secret

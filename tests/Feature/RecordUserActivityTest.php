@@ -17,7 +17,7 @@ test('using Bloom while signed in stamps last_active_at and clears a pending war
     ]);
     Passkey::factory()->for($user)->create();
 
-    $this->withoutVite()->actingAs($user)->get(route('feed'))->assertOk();
+    $this->withoutVite()->actingAs($user)->get(route('feed.loop'))->assertOk();
 
     $fresh = $user->fresh();
     expect($fresh->last_active_at->equalTo(now()))->toBeTrue();

@@ -13,6 +13,23 @@ it('renders the feed settings page', function () {
     );
 });
 
+it('tells the settings page that the settings were saved, once', function () {
+    $user = User::factory()->withPasskey()->create();
+
+    $this->actingAs($user)->withoutVite()->followingRedirects()
+        ->from(route('feed.settings.edit'))
+        ->put(route('feed.settings.update'), [
+            'cw_behavior' => 'blur',
+            'sensitive_media_behavior' => 'blur',
+        ])
+        ->assertInertia(fn ($page) => $page->component('settings/feed', false)
+            ->where('status', 'feed-settings-updated')
+        );
+
+    $this->get(route('feed.settings.edit'))
+        ->assertInertia(fn ($page) => $page->where('status', null));
+});
+
 it('updates user feed preferences', function () {
     $user = User::factory()->withPasskey()->create();
 
@@ -186,6 +203,40 @@ it('rejects whitelisting an author for guests', function () {
     $this->postJson(route('feed.settings.whitelist-author'), [
         'author_handle' => '@alice@mastodon.social',
     ])->assertUnauthorized();
+});
+
+it('remembers the last feed mode without touching other preferences', function () {
+    $user = User::factory()->withPasskey()->create([
+        'feed_preferences' => ['mute_words' => ['spoiler']],
+    ]);
+
+    $this->actingAs($user)->postJson(route('feed.settings.remember-mode'), ['mode' => 'sequential'])
+        ->assertNoContent();
+
+    expect($user->refresh()->feed_preferences)->toBe([
+        'mute_words' => ['spoiler'],
+        'last_feed_mode' => 'sequential',
+    ]);
+});
+
+it('rejects an unknown feed mode', function () {
+    $user = User::factory()->withPasskey()->create();
+
+    $this->actingAs($user)->postJson(route('feed.settings.remember-mode'), ['mode' => 'nonsense'])
+        ->assertJsonValidationErrors('mode');
+});
+
+it('keeps the last feed mode when feed settings are saved', function () {
+    $user = User::factory()->withPasskey()->create([
+        'feed_preferences' => ['last_feed_mode' => 'sequential'],
+    ]);
+
+    $this->actingAs($user)->put(route('feed.settings.update'), [
+        'cw_behavior' => 'blur',
+        'sensitive_media_behavior' => 'blur',
+    ])->assertSessionHasNoErrors();
+
+    expect($user->refresh()->getPreference('last_feed_mode'))->toBe('sequential');
 });
 
 it('updates per-account feed settings', function () {

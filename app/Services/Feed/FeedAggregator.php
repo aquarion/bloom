@@ -325,9 +325,16 @@ class FeedAggregator
             }
         }
 
-        $normalised = $this->applyAgeCutoff($normalised, $this->resolveMaxAgeDays($user, $account));
+        $recent = $this->applyAgeCutoff($normalised, $this->resolveMaxAgeDays($user, $account));
 
-        return ['posts' => $normalised, 'next_cursor' => $nextCursor];
+        // Home timelines run newest to oldest, so once a whole page is too old, so is
+        // everything after it. Without this, the feed would work back through the
+        // account's whole history, finding nothing it can show, before it could loop.
+        if ($account->feed_type === 'home' && $normalised !== [] && $recent === []) {
+            $nextCursor = null;
+        }
+
+        return ['posts' => $recent, 'next_cursor' => $nextCursor];
     }
 
     /**

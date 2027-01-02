@@ -32,8 +32,8 @@ test('inertia does not return 409 when version header matches', function () {
     $middleware = app(HandleInertiaRequests::class);
     $currentVersion = $middleware->version(request());
 
-    // Dashboard now redirects, so test with feed page (the actual destination)
-    $this->get(route('feed'), [
+    // Dashboard and /feed redirect, so test with a feed page (the actual destination)
+    $this->get(route('feed.loop'), [
         'X-Inertia' => 'true',
         'X-Inertia-Version' => $currentVersion,
     ])->assertOk();

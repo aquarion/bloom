@@ -106,6 +106,7 @@ const oneAccount = [{ id: 1 }];
 
 const defaultProps = {
     mode: 'standard' as const,
+    lastMode: 'standard' as const,
     accounts: oneAccount,
     feedBufferSize: 200,
     debugEnabled: false,
@@ -248,6 +249,44 @@ describe('Feed', () => {
         act(() => lastProps?.onShown?.());
 
         expect(overlay).toHaveClass('opacity-0');
+    });
+
+    it('keeps the last post up and keeps checking until there is one to loop to', async () => {
+        vi.useFakeTimers();
+
+        try {
+            const onlyPost = makePost('1');
+            vi.mocked(gsap.timeline).mockClear();
+            vi.mocked(axios.get).mockResolvedValue({
+                data: { posts: [onlyPost], next_cursor: null },
+            });
+
+            render(<Feed {...defaultProps} />);
+            await act(() => vi.advanceTimersByTimeAsync(0));
+            act(() => vi.mocked(PostContent).mock.lastCall?.[0].onReady?.());
+
+            await act(() => vi.advanceTimersByTimeAsync(8000));
+            expect(axios.get).toHaveBeenCalledTimes(2);
+            await act(() => vi.advanceTimersByTimeAsync(8000));
+            expect(axios.get).toHaveBeenCalledTimes(3);
+            expect(vi.mocked(PostContent).mock.lastCall?.[0].post.id).toBe('1');
+            expect(
+                screen.queryByText("You're up to date"),
+            ).not.toBeInTheDocument();
+            expect(gsap.timeline).not.toHaveBeenCalled();
+
+            vi.mocked(axios.get).mockResolvedValue({
+                data: {
+                    posts: [makePost('2'), onlyPost],
+                    next_cursor: null,
+                },
+            });
+            await act(() => vi.advanceTimersByTimeAsync(8000));
+            await act(() => vi.advanceTimersByTimeAsync(200));
+            expect(gsap.timeline).toHaveBeenCalledOnce();
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });
 

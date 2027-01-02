@@ -47,7 +47,7 @@ export function EmptyFeed({
                 />
             ) : (
                 <p className="text-sm opacity-50">
-                    No posts — connect an account in Settings.
+                    No posts — connect an account under Accounts.
                 </p>
             )}
         </div>

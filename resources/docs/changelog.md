@@ -1,9 +1,9 @@
 ---
 title: Changelog
-last_updated: "2026-12-31"
+last_updated: "2027-01-01"
 ---
 
-Notable changes to the Bloom application, newest first.
+Notable changes to the Bloom application, newest first. Any versions not listed here are automated deployment or dependency version updates with no user-facing changes.
 
 ## 2026-12-29 — Milestone 1.21 - Sequential mode
 
@@ -18,6 +18,19 @@ Notable changes to the Bloom application, newest first.
 
 - **Fixed** — when a post quoted a Bluesky post that was only a picture, video or link, Bloom didn't show the quoted post at all. A quoted picture with no text is now shown large, above the comment.
 - **Fixed** — pictures in quoted posts that also had text were left out, on both Mastodon and Bluesky. They now appear as a small thumbnail beside the text, unless they're marked sensitive.
+
+### 2027-01-01 — Milestone 1.21.4
+
+- **Clearer names for the feed modes** — "Feed" is now **Loop recent**, and "Sequential" is now **Keep up**. When you switch, a message at the top says what the mode does.
+- **Bloom remembers your mode** — it opens in the mode you last used, on any device. Each mode also has its own address, so you can bookmark either one.
+- **Fixed** — when Loop recent ran out of posts, it stopped and told you to connect an account, even if you had one. It now goes back to the newest posts and plays them again, along with anything new, as it used to before 1.13. Keep up still waits on the last post.
+
+### 2027-01-01 — Milestone 1.21.5
+
+- **Tidier menu** — the Feed section is now called **Bloom**, and Settings is now **Configuration**. Accounts has moved into Configuration, and "Feed Settings" is now **Bloom Settings**. The pages themselves work as before.
+- **Privacy and cookies in the menu** — the bottom of the menu now says who makes Bloom and links to both the Privacy Policy and the Cookie Policy. The single "Terms and Conditions" link, which opened the Privacy Policy, is gone.
+- **Motion setting** — the Reduce motion tick box is now a choice of **Low**, **High** or **System**, like the theme. System follows your device, and you can now go back to it after choosing one of the others. Your existing choice carries over: on is now Low, and off is now High.
+- **Fixed** — pressing Save on Bloom Settings, or on one account's feed settings in Accounts, saved your changes without saying so. Both pages now tell you.
 
 ## 2026-12-28 — Milestone 1.20 - Reduced Motion support
 

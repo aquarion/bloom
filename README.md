@@ -15,7 +15,7 @@ A full-screen, auto-advancing social media reader for Mastodon and Bluesky. Desi
 - Hashtags shown as pills beside the post ([how hashtags are handled](docs/hashtags.md))
 - Pause/resume with the in-feed button
 - Progress bar counts down to the next post
-- Sequential mode, which plays recent posts oldest first and then stays live
+- Two feed modes: Loop recent goes round your recent posts, and Keep up plays them oldest first and then stays live
 
 ## Stack
 
@@ -59,7 +59,7 @@ php artisan serve
 npm run dev
 ```
 
-Then open [http://localhost:8000](http://localhost:8000), register an account, and connect your social accounts via **Settings → Manage Accounts**.
+Then open [http://localhost:8000](http://localhost:8000), register an account, and connect your social accounts via **Configuration → Accounts** in the menu.
 
 Alternatively, `./vendor/bin/sail up` brings up the app, MySQL, MariaDB, Redis, Mailpit, and a Vite dev server as Docker services (see `docker-compose.yml`).
 
@@ -86,11 +86,11 @@ The app itself still thinks it's plain HTTP unless you also set `APP_URL=https:/
 
 ### Mastodon
 
-Enter your instance URL (e.g. `https://fosstodon.org`) on the Manage Accounts page. You'll be redirected through OAuth on your instance and returned automatically.
+Enter your instance URL (e.g. `https://fosstodon.org`) on the Accounts page. You'll be redirected through OAuth on your instance and returned automatically.
 
 ### Bluesky
 
-Enter your handle on the Manage Accounts page. You'll be asked to approve Bloom on your own Bluesky server, then returned automatically. This works for accounts on any server that supports OAuth, not only bsky.social.
+Enter your handle on the Accounts page. You'll be asked to approve Bloom on your own Bluesky server, then returned automatically. This works for accounts on any server that supports OAuth, not only bsky.social.
 
 This needs a key for your copy of Bloom. Create one with `php artisan bluesky:oauth-key` and add it to `.env`. Bloom also has to be reachable at a public `https://` address, because Bluesky servers fetch its details from there.
 
